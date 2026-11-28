@@ -6193,8 +6193,8 @@ Mode classique seulement ; une règle par livret, sourcée.
   est une cible de la fin (`instances_monstres.objectif`), donc `objectif_accompli` reste faux tant qu'une vague reste
   debout ; la lice n'a pas d'escalier (`carte.escalier: null`, comme le hall de l'arène) ; la potion et l'élan du
   Challenger (`trophee_potion`, `trophee_elan`) sont au menu du tournoi classique comme à l'arène ; les choix d'un groupe
-  en tournoi classique passent UN PAR UN (verrou éphémère `choix-tournoi:{groupe}`, attente 15 s au plus) — deux héros ne
-  prennent plus la main dans la même seconde.
+  en tournoi passent UN PAR UN (verrou éphémère `choix-tournoi:{groupe}`, attente 15 s au plus) — deux héros ne prennent
+  plus la main dans la même seconde. Le verrou vaut aussi pour l'ARÈNE, même code de main partagée (René, 2026-11-28).
 - **Les salles qui se lèvent** — `regles.activation_salles: true` (*Against the Ogre Horde* q. 10 : « Zargon may
   activate all the monsters in one or two rooms… one red die. On a roll result of 1-5, one room… 6, two rooms… the door
   is opened. Any monsters in the activated room may move on that turn » ; « If a wandering monster card is drawn, Zargon

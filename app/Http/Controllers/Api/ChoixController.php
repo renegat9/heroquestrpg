@@ -127,12 +127,13 @@ class ChoixController extends Controller
             'parametres.transferts.*.quantite' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        // TOURNOI DU MODE CLASSIQUE (campagne d'essai jouée par agents, 2026-11-28) : la main est PARTAGÉE — tout héros du
+        // MAIN PARTAGÉE — tournoi du mode classique ET arène (campagne d'essai jouée par agents, 2026-11-28) : tout héros du
         // Challenger qui n'a pas joué peut prendre l'activation. Deux choix arrivés dans la même seconde lisaient tous deux
         // « personne n'a commencé » et passaient : deux héros jouaient leur activation en même temps. Les choix d'un groupe
-        // en tournoi passent donc un par un (un verrou éphémère, pas un état de jeu). ⚠ L'arène a la même course : elle
-        // n'est pas touchée ici (branche classique isolée), signalé à René.
-        if ($groupe->estEnTournoi() && ! $groupe->estArene()) {
+        // en tournoi passent donc un par un (un verrou éphémère, pas un état de jeu). L'arène a le même code de main
+        // partagée, donc la même course : verrou étendu à l'arène sur accord de René (2026-11-28), exception écrite à la
+        // branche classique isolée.
+        if ($groupe->estEnTournoi()) {
             return \Illuminate\Support\Facades\Cache::lock("choix-tournoi:{$groupe->id}", 30)
                 ->block(15, fn () => $this->choisirApresValidation($groupe, $joueur, $donnees, $resolveur, $journalCombat, $scenesDeTable));
         }
