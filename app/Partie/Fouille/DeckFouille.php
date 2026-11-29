@@ -43,6 +43,9 @@ use App\Partie\MoteurPortes;
  */
 final class DeckFouille
 {
+    /** Les cartes de trésor consommables qu'un coffre d'ARTEFACT ne rend jamais, même en repli (`choisirArtefact()`). */
+    public const CARTES_DE_TRESOR_HORS_COFFRE = ['Fiole de soin', "Potion d'aconit"];
+
     /**
      * LE PAQUET DE TRÉSOR du plateau : 24 cartes (livret 2021, boîte F2847 « Contents » ; First Light G0978 p. 4).
      * RÉPARTITION sourcée le 2026-11-05 par le décompte du paquet First Light de René (`treasures_first_light.txt`,
@@ -811,6 +814,11 @@ final class DeckFouille
             ->where(fn ($q) => $q->whereNull('boite')->orWhereIn('boite', $boitesDuTheme))
             ->orderBy('id')
             ->get()
+            // Une CARTE DE TRÉSOR sans prix (`effet.hors_marche`) n'est pas un artefact de coffre : les objets de quête du mode
+            // classique (Cotte de mailles elfique, Tome du sorcier, huile d'immunité… — lots E3/E4) et les potions des livrets.
+            // Sans ce filtre, un coffre RPG sous le thème de leur boîte les donnait (signalé au lot E3, corrigé sur décision de
+            // René, 2026-11-29).
+            ->reject(fn (Objet $o) => ! empty(((array) $o->effet)['hors_marche'] ?? false))
             ->filter(fn (Objet $o) => $equipement->utilisableParUnDeCesHeros($o, $actifs))
             ->pluck('id')
             ->values()
@@ -821,12 +829,15 @@ final class DeckFouille
         // REPLI : un artefact consommable (Parchemin de Sorts) plutôt que de
         // l'or quand tout le portable est déjà détenu. La Fiole de soin en est
         // exclue — c'est une carte du deck de TRÉSOR, pas un artefact de coffre,
-        // et elle reviendrait sans fin. L'ordre compte : un coffre de fin de
-        // donjon doit rendre une pièce permanente s'il en reste une.
+        // et elle reviendrait sans fin. La Potion d'aconit aussi (carte de trésor
+        // de *Mage of the Mirror* q. 7, « Do not return this card to the deck » :
+        // signalé au lot E3, retiré sur décision de René, 2026-11-29). L'ordre
+        // compte : un coffre de fin de donjon doit rendre une pièce permanente
+        // s'il en reste une.
         if ($candidats === []) {
             $candidats = array_values(array_diff(
                 $eligibles(['consommable']),
-                Objet::where('nom', 'Fiole de soin')->pluck('id')->all(),
+                Objet::whereIn('nom', self::CARTES_DE_TRESOR_HORS_COFFRE)->pluck('id')->all(),
             ));
         }
 

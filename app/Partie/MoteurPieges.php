@@ -254,6 +254,17 @@ final class MoteurPieges
                     continue;
                 }
 
+                // LA MARCHE CONTINUE (*The Frozen Horror* p. 6, René 2026-11-29) : la Stalactite et la Hache balancière blessent le
+                // héros sans arrêter sa course — leur texte ne dit pas « their turn immediately ends », contrairement aux trois
+                // pièges de sol du jeu de base (*First Light* p. 10). Un héros mis à terre s'arrête, lui, là où il tombe.
+                if (data_get(Piege::find($carte->grille['pieges'][$index]['piege_id'] ?? null)?->effet, 'marche_continue') === true
+                    && ! $etat->fresh()->tombe) {
+                    $declenchements[array_key_last($declenchements)]['marche_continue'] = true;
+                    $provenance = ['x' => $x, 'y' => $y];
+
+                    continue;
+                }
+
                 // CHUTE DE BLOCS : le héros ne choisit PAS encore de finir son
                 // tour — il doit d'abord s'écarter (livret p. 14). Pour les deux
                 // autres pièges, l'arrêt clôt directement le tour (le créneau

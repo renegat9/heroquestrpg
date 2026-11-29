@@ -349,13 +349,15 @@ class PiegeSeeder extends Seeder
             // causing 1 Body Point of damage. Monsters do not spring Stalactite traps. »
             ['nom' => 'Stalactite', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'unique',
                 'boite' => 'horreur_des_glaces',
-                'effet' => ['degats_pv_body' => 1]],
+                // Le texte ne dit pas « their turn immediately ends » (les pièges de base, First Light p. 10, le disent) : la
+                // marche continue (René, 2026-11-29).
+                'effet' => ['degats_pv_body' => 1, 'marche_continue' => true]],
             // « The hero then rolls 2 combat dice and loses 1 Body Point for each skull rolled. The hero does not get to
             // roll defend dice. A Swinging Axe trap can be searched for and disarmed. Until it is disarmed, a Swinging Axe
             // trap affects every hero who steps onto the square. »
             ['nom' => 'Hache balancière', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'persistant',
                 'boite' => 'horreur_des_glaces',
-                'effet' => ['des_combat' => 2, 'reste_arme' => true]],
+                'effet' => ['des_combat' => 2, 'reste_arme' => true, 'marche_continue' => true]],
 
             // ===== Piège de GAZ sur un coffre (lot E3, 2026-11-28) — mode classique seulement (`MoteurPieges::RESERVES_AU_CLASSIQUE`) =====
             // « poisonous gas trap » ; « each hero in the room loses 1 Body Point » (*Spirit Queen's Torment* p. 7, PDF 4, quête 1,

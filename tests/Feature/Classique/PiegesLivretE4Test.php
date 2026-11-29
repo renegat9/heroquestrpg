@@ -343,6 +343,32 @@ it('un piège de porte DÉSAMORCÉ ne fait rien : la porte s\'ouvre, la porte vo
         ->and(e4EtatPorte($partie['quete'], 3, 1, 's'))->toBe('fermee');
 });
 
+// ---------------------------------------------------------------- 4 bis. La Stalactite et la Hache balancière : la marche continue
+
+it('René, 2026-11-29 : la Stalactite blesse sans arrêter la marche ni finir le tour', function () {
+    $partie = e4Partie($this, e4Campagne(['pieges' => [['slug' => 'stalactite', 'x' => 3, 'y' => 4]]]), []);
+    e4Deplacer($this, $partie, 5, 4)->assertSuccessful();
+    $etat = $partie['quete']->fresh()->etatsPersonnages()->where('personnage_id', $partie['heros']->id)->firstOrFail();
+    expect(e4Case($partie['quete'], $partie['heros']))->toBe([5, 4])
+        ->and((int) $partie['heros']->fresh()->pv_body)->toBe(29)
+        ->and((bool) $etat->a_joue)->toBeFalse()
+        ->and(e4EtatPiege($partie['quete'], 3, 4))->not->toBe('cache');
+});
+
+it('une Fosse du jeu de base, elle, arrête la marche sur sa case (« their turn immediately ends »)', function () {
+    $fosse = e4Partie($this, e4Campagne(['pieges' => [['slug' => 'fosse', 'x' => 3, 'y' => 4]]]), []);
+    e4Deplacer($this, $fosse, 5, 4)->assertSuccessful();
+    expect(e4Case($fosse['quete'], $fosse['heros']))->toBe([3, 4]);
+});
+
+it('René, 2026-11-29 : la Hache balancière frappe au passage et la marche continue', function () {
+    $partie = e4Partie($this, e4Campagne(['pieges' => [['slug' => 'hache-balanciere', 'x' => 3, 'y' => 4]]]), []);
+    // Tous les dés à 1 : deux pas — et deux crânes à la hache (1 = crâne), donc −2 PV.
+    e4Deplacer($this, $partie, 4, 4, 1)->assertSuccessful();
+    expect(e4Case($partie['quete'], $partie['heros']))->toBe([4, 4])
+        ->and((int) $partie['heros']->fresh()->pv_body)->toBe(28);
+});
+
 // ---------------------------------------------------------------- 5. Les chausse-trappes cachées, jouées
 
 it('un héros qui marche sur une chausse-trappe cachée : un dé de combat SANS bouclier blanc arrête le pas sur la case, sans dégât', function () {

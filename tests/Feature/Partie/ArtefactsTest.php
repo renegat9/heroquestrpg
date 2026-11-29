@@ -791,3 +791,24 @@ it('les Cendres du Phénix sont proposées quand un héros tombe, et se consumen
         ->and($offre['action'])->toBe(App\Engine\ReactionEffet::PLANCHER_PV)
         ->and($offre['artefact'])->toBe($ligne->id);
 });
+
+it('René, 2026-11-29 : le coffre d\'artefact ne rend jamais une carte de trésor — ni la Cotte elfique du classique, ni la Potion d\'aconit, même en repli', function () {
+    // Un Elfe dans un groupe RPG au thème Mage du Miroir : la Cotte de mailles elfique (armure, boîte mage_du_miroir, elfe seul)
+    // était éligible ; l'aconit (consommable de la même boîte) l'était au repli. Toutes deux sont des cartes de trésor.
+    $alice = connecterJoueur('alice');
+    $groupe = creerGroupe();
+    creerHeros($alice, $groupe, 'Sylwen', 1, ['classe' => 'elfe']);
+    $groupe->update(['boites_bestiaire' => ['mage_du_miroir'], 'origine_boites' => 'manuel']);
+    $interdits = Objet::whereIn('nom', ['Cotte de mailles elfique', "Potion d'aconit"])->pluck('id')->map(fn ($id) => (int) $id)->all();
+    expect($interdits)->toHaveCount(2);
+
+    $choisir = new ReflectionMethod(\App\Partie\Fouille\DeckFouille::class, 'choisirArtefact');
+    $tires = [];
+    for ($graine = 1; $graine <= 120; $graine++) {
+        $tires[] = $choisir->invoke(app(\App\Partie\Fouille\DeckFouille::class), $groupe->fresh(), new \App\Partie\Aleatoire\PrngLineaire($graine));
+    }
+    expect(array_values(array_intersect(array_filter($tires), $interdits)))->toBe([]);
+
+    // Au repli (tout le portable déjà détenu), l'aconit reste hors du coffre.
+    expect(\App\Partie\Fouille\DeckFouille::CARTES_DE_TRESOR_HORS_COFFRE)->toContain("Potion d'aconit", 'Fiole de soin');
+});

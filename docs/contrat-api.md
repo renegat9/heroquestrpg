@@ -6262,7 +6262,10 @@ Mode classique seulement ; une règle par livret, sourcée.
 - **Stalactite, Hache balancière** — deux pièges du catalogue (F5815 p. 6, sans tuile), réservés au classique
   (`MoteurPieges::RESERVES_AU_CLASSIQUE` : jamais tirés par le donjon généré). La Stalactite : 1 PV au premier héros,
   usage unique. La Hache : 2 dés de combat sans défense, 1 PV par crâne ; `effet.reste_arme` la laisse armée et visible
-  (`detecte`) après chaque déclenchement, jusqu'au désamorçage.
+  (`detecte`) après chaque déclenchement, jusqu'au désamorçage. Les deux portent **`effet.marche_continue`** (René,
+  2026-11-29) : leur texte ne dit pas « their turn immediately ends », contrairement aux trois pièges de sol du jeu de base
+  (*First Light* p. 10) — le héros blessé poursuit sa marche jusqu'à sa destination et garde son tour (sauf s'il tombe, il
+  s'arrête là). Le déclenchement publié porte `marche_continue: true` ; lu par `MoteurPieges::controlerChemin()`.
 - **Monstres errants** — effet de note `errants` : les errants de la quête (`quete.errant`) surgissent autour du héros
   qui déclenche et frappent aussitôt, par le même surgissement que la carte de fouille
   (`ResolveurTour::surgissementErrant()`) ; chaque frappe s'annonce `attaque_monstre`, le tour du héros continue. Le
@@ -7558,8 +7561,8 @@ les vocabulaires fermés : `MotsClesPiege` (les clés d'effet des pièges), `Mot
     par un héros (objet « Chausse-trappes »). Une case cachée ne s'arrête QUE les héros (un monstre, `$monstre` non nul, la
     saute). Le pas s'arrête sur un jet qui n'est pas un bouclier blanc, SANS dégât et SANS fin de tour (`fin_de_tour` absent).
   - **Première case** : le trajet d'un héros ne contient pas sa case de départ ; sa case 0 est donc la PREMIÈRE case franchie,
-    et elle est testée. Le mode classique le fait (E4) ; le RPG garde l'ancienne garde qui sautait cette case — défaut connu,
-    branche isolée, à décider séparément.
+    et elle est testée, un pas d'une seule case compris. Corrigé en classique au lot E4, puis en RPG et en arène sur décision
+    de René (2026-11-29) : l'ancienne garde sautait cette case (`ChausseTrappesPremierPasTest`).
   - **Annonce** (une action qui arrête un héros se dit) : `piege_declenche` avec `contexte: "pas"`, `piege.nom`
     (« Chausse-trappes » ou « Chausse-trappes cachées »), `case`, `personnage` ou `monstre`, `faces` (la face du dé de combat),
     `arret` (vrai : le pas s'arrête ; faux : un bouclier blanc laisse passer). Publiée à la MARCHE réelle seulement, jamais à
@@ -7715,6 +7718,14 @@ q. 10 ; *Mage of the Mirror* (F7539) p. 4 (« Lunarium Flask »), q. 9 B. Tout e
 - **Isolement** : chaque clé est lue sous `Quete::estConstruite()` ; une quête RPG ou d'arène n'a pas de document construit. Le
   lunarium est `hors_marche` et `unique` : il n'entre dans aucune table de butin. Preuves : `ExtensionsLotE4Test` (en jeu, refus
   nommés), `IsolementLotE4Test`, `ConstructeurCouvreLaValidationTest`.
+
+### Le coffre d'artefact ne rend pas une carte de trésor (2026-11-29, RPG et arène)
+
+`DeckFouille::choisirArtefact()` écarte toute pièce `effet.hors_marche` (une carte de trésor sans prix : les objets de quête
+du mode classique — Cotte de mailles elfique, Tome du sorcier, huile d'immunité… — et les potions des livrets), et son repli
+consommable écarte `DeckFouille::CARTES_DE_TRESOR_HORS_COFFRE` (Fiole de soin, Potion d'aconit — « Do not return this card
+to the deck »). Sans cela, un coffre RPG sous le thème Mage du Miroir pouvait donner la Cotte elfique à un groupe avec un Elfe
+(signalé au lot E3, corrigé sur décision de René).
 
 ### Le repaire des voleurs (lot E4, 2026-11-28)
 

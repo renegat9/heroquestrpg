@@ -55,6 +55,12 @@ final class MotsClesPiege
             'lecteur' => 'App\Partie\MoteurPieges::declencher()',
             'libelle' => 'reste armé et visible après chaque déclenchement, jusqu\'au désamorçage (la Hache balancière)',
         ],
+        // STALACTITE et HACHE BALANCIÈRE (F5815 p. 6, René 2026-11-29) : leur texte blesse sans dire « their turn immediately
+        // ends » — le héros poursuit sa marche (sauf s'il tombe), et son tour continue.
+        'marche_continue' => [
+            'lecteur' => 'App\Partie\MoteurPieges::controlerChemin()',
+            'libelle' => 'blesse sans arrêter la marche ni finir le tour (la Stalactite, la Hache balancière)',
+        ],
         'bloc_permanent' => [
             'lecteur' => 'App\Partie\MoteurPieges::declencher()',
             'libelle' => 'devient un bloc permanent (Chute de blocs)',

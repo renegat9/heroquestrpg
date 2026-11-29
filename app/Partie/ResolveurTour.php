@@ -1457,7 +1457,10 @@ final class ResolveurTour
 
         // Un héros MIS À TERRE par le bloc (`apres_chute`) ne choisit rien maintenant : son tour se ferme, le choix
         // l'attend à son prochain menu (`MenuMoteur`, option gratuite `creneauDeLOption()`).
-        if ($controle['declenchements'] !== [] && ($attenteEcart === null || ! empty($attenteEcart['apres_chute']))) {
+        // Un piège dont la marche CONTINUE (`marche_continue` : Stalactite, Hache balancière — Frozen Horror p. 6) blesse sans
+        // clore le tour : seuls les autres déclenchements le ferment.
+        $declenchementsQuiArretent = array_filter($controle['declenchements'], fn (array $d) => empty($d['marche_continue']));
+        if ($declenchementsQuiArretent !== [] && ($attenteEcart === null || ! empty($attenteEcart['apres_chute']))) {
             $this->finTourPiegeSol = true;
         }
 
@@ -4243,16 +4246,17 @@ final class ResolveurTour
     {
         $tuiles = $this->chausseTrappes($quete);
 
-        if ($tuiles === [] || count($chemin) < 2) {
+        // ⚠ Le trajet d'un MONSTRE commence par sa case de départ (repiquée en tête) : elle n'est jamais « entrée ». Celui d'un
+        // HÉROS ne la contient pas : sa case 0 est la première case franchie, et doit être testée — un pas d'une seule case
+        // compris. Corrigé en classique au lot E4, puis en RPG et en arène sur décision de René (2026-11-29) : l'ancienne garde
+        // « index 0 » laissait passer un héros dont le PREMIER pas tombait sur une chausse-trappe.
+        $premiere = $monstre !== null ? 1 : 0;
+
+        if ($tuiles === [] || count($chemin) <= $premiere) {
             return $chemin;
         }
 
         $ignoreTerrain = $personnage !== null && $this->talents->a($personnage, 'ignore_terrain_entravant');
-
-        // ⚠ Le trajet d'un MONSTRE commence par sa case de départ (repiquée en tête) : elle n'est jamais « entrée ». Celui d'un
-        // HÉROS ne la contient pas : sa case 0 est la première case franchie, et doit être testée. Le mode classique le fait
-        // (lot E4) ; le RPG garde son ancienne garde, branche isolée — défaut connu, à décider séparément.
-        $premiere = ($monstre !== null || ! $quete->estConstruite()) ? 1 : 0;
 
         foreach ($chemin as $index => $case) {
             if ($index < $premiere) {
