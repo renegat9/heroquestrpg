@@ -4260,8 +4260,8 @@ final class MoteurDread
                 ],
             ];
 
-            // MODE CLASSIQUE (lot E4, *Frozen Horror* p. 4 et q. 10 K) : une quête qui a un repaire des voleurs y ENTREPOSE
-            // l'objet au lieu de le perdre — on le reprend en fouillant cette salle (`Classique\RepaireDesVoleurs`).
+            // MODE CLASSIQUE (lot E4, *Frozen Horror* p. 4 et q. 10 K) : une quête qui a un repaire des voleurs rattrape l'objet au
+            // lieu de le perdre — un objet clé sur SA case, le reste dans la salle du repaire (`Classique\RepaireDesVoleurs`).
             $repaire = app(\App\Partie\Classique\RepaireDesVoleurs::class)->entreposer($quete, $enCours);
             if ($repaire !== null) {
                 $perdu['repaire'] = $repaire;

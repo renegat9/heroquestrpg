@@ -320,6 +320,7 @@ function fixturesDesTypesAnnonces(): array
         'bataille_coup' => ['maitre' => 'Albrecht', 'monstre' => 'Guerrier du Dread', 'cible' => 'Orque', 'attaque' => true, 'touches' => 2, 'boucliers' => 0, 'degats' => 2, 'cible_vaincue' => false],
         'bataille_finie' => ['vainqueur' => 'heros'],
         'fouille_marqueur' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'libelle' => 'Fouiller l\'éclaireur', 'x' => 4, 'y' => 3, 'note' => []],
+        'objet_repris' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'objet' => 'Clé de cristal', 'x' => 10, 'y' => 4],
         'portail' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'depuis' => 7, 'numero' => 3, 'x' => 4, 'y' => 5, 'degats' => 0, 'fin_de_tour' => false],
         'portail_monstre' => ['monstre' => 'Orque', 'instance_id' => 7, 'depuis' => 3, 'numero' => 7, 'x' => 9, 'y' => 3],
         'labyrinthe_monstre' => ['monstre' => 'Orque', 'instance_id' => 7, 'depuis' => 1, 'x' => 9, 'y' => 3],

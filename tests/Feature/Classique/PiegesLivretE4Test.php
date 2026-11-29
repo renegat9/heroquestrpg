@@ -250,24 +250,51 @@ it('la note « jouer leur tour » exige au moins une figure posée, et un rang q
 
 // ---------------------------------------------------------------- 3. Le Sommeil d'un coffre, joué
 
-it('fouiller le trésor endort les DEUX héros les plus faibles en Esprit ; le troisième reste éveillé ; la note ouvre la porte secrète', function () {
-    $partie = e4Partie($this, e4Campagne([
+/** La partie du Sommeil : un coffre 1×1 en (4, 3) au milieu de l'entrée, une porte secrète que la note ouvre ; les héros posés. */
+function e4PartieSommeil(object $test, array $positions): array
+{
+    $partie = e4Partie($test, e4Campagne([
+        'mobilier' => [['slug' => 'coffre', 'x' => 4, 'y' => 3, 'rotation' => 0]],
         'portes' => [['x' => 3, 'y' => 2, 'cote' => 'n', 'type' => 'secrete']],
         'coffres_pieges' => [['salle' => 'entree', 'piege' => 'piege-de-sommeil']],
         'notes' => [['repere' => 'A', 'quand' => ['declencheur' => 'piege_declenche', 'cible' => ['salle' => 'entree']],
             'alors' => [['effet' => 'reveler_porte', 'porte' => 0], ['effet' => 'ouvrir_porte', 'porte' => 0]]]],
     ]), [e4Heros('bob', 'Brunhild', 1), e4Heros('carl', 'Cedric', 3)]);
+    foreach ([$partie['heros'], ...$partie['autres']] as $i => $heros) {
+        $partie['quete']->etatsPersonnages()->where('personnage_id', $heros->id)->update(['position_x' => $positions[$i][0], 'position_y' => $positions[$i][1]]);
+    }
+
+    return $partie;
+}
+
+it('René, 2026-11-29 : le Sommeil endort les DEUX héros les plus PROCHES du coffre ; le plus loin reste éveillé ; la note ouvre la porte', function () {
+    // Albrecht (le fouilleur) et Cedric au contact du coffre ; Brunhild, la plus faible en Esprit, loin : c'est la distance qui compte.
+    $partie = e4PartieSommeil($this, [[4, 4], [2, 5], [5, 3]]);
 
     e4Choix($this, $partie, 'fouiller_tresor')->assertSuccessful();
 
     $dort = fn (Personnage $p) => app(MoteurDread::class)->herosSousCondition($p->fresh(), 'Endormi');
-
-    expect($dort($partie['heros']))->toBeTrue()          // Esprit 2 : dans les deux plus faibles
-        ->and($dort($partie['autres'][0]))->toBeTrue()   // Esprit 1 : le plus faible
-        ->and($dort($partie['autres'][1]))->toBeFalse()  // Esprit 3 : éveillé
+    expect($dort($partie['heros']))->toBeTrue()
+        ->and($dort($partie['autres'][1]))->toBeTrue()
+        ->and($dort($partie['autres'][0]))->toBeFalse()
         ->and(e4EtatPorte($partie['quete'], 3, 1, 's'))->toBe('ouverte')
         ->and($partie['quete']->fresh()->etatsPersonnages()->where('personnage_id', $partie['heros']->id)->value('a_joue'))->toBeTrue();
 });
+
+it('René, 2026-11-29 : à égalité de distance, le hasard tranche — les dés du lanceur désignent qui reste éveillé', function (array $des, int $eveille) {
+    // Les trois héros au contact du coffre (distance 1) : trois dés par héros, dans l'ordre des héros, font l'ordre de tirage.
+    $partie = e4PartieSommeil($this, [[4, 4], [3, 3], [5, 3]]);
+    e4Choix($this, $partie, 'fouiller_tresor', [], [...$des, ...array_fill(0, 100, 1)])->assertSuccessful();
+
+    $heros = [$partie['heros'], ...$partie['autres']];
+    foreach ($heros as $i => $h) {
+        expect(app(MoteurDread::class)->herosSousCondition($h->fresh(), 'Endormi'))->toBe($i !== $eveille, "héros $i");
+    }
+})->with([
+    'Brunhild tire le plus haut' => [[1, 1, 1, 6, 6, 6, 1, 1, 1], 1],
+    'Albrecht tire le plus haut' => [[6, 6, 6, 1, 1, 1, 2, 2, 2], 0],
+    'Cedric tire le plus haut' => [[2, 2, 2, 1, 1, 1, 5, 5, 5], 2],
+]);
 
 it('un coffre dont le piège est DÉSAMORCÉ ne réveille personne : le Sommeil part à la fouille, pas avant', function () {
     $partie = e4Partie($this, e4Campagne([

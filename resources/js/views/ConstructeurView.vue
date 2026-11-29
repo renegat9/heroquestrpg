@@ -1642,27 +1642,37 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                     <input type="checkbox" :checked="quete.regles?.tables_du_sorcier === true" @change="poserRegle('tables_du_sorcier', $event.target.checked ? true : undefined)" />
                                     Tables du sorcier : 1 PV et 1 PM à la fouille (elfe ou Charme lunaire)
                                 </label>
-                                <!-- Lot E4 (Frozen Horror p. 4, q. 10 K) : le repaire des voleurs — {salle, objets?}. -->
-                                <label class="cst-case" title="Un objet volé dont le voleur (Gremlin des glaces…) sort de la vue n'est pas perdu : il est rangé dans cette salle, et le héros qui en fouille le trésor le reprend. Sans objet nommé, tout le butin y va.">
+                                <!-- Lot E4 (Frozen Horror p. 4, q. 10 K) : le repaire des voleurs — {salle?, objets?: [{slug, x, y}]}. -->
+                                <label class="cst-case" title="Un objet volé dont le voleur (Gremlin des glaces…) sort de la vue n'est pas perdu : un objet clé réapparaît sur SA case (dessiné sur la carte, repris au contact) ; tout autre objet va dans la salle du repaire, reprise en fouillant son trésor.">
                                     <input type="checkbox" :checked="!!quete.regles?.repaire_des_voleurs"
                                         @change="poserRegle('repaire_des_voleurs', $event.target.checked ? { salle: quete.salles_ouvertes[0] ?? '' } : undefined)" />
                                     Repaire des voleurs
                                 </label>
-                                <span v-if="quete.regles?.repaire_des_voleurs" class="cst-ligne">
-                                    <select v-model="quete.regles.repaire_des_voleurs.salle" class="cst-input">
-                                        <option v-for="sa in quete.salles_ouvertes" :key="`rdv${sa}`" :value="sa">{{ sa }}</option>
-                                    </select>
-                                    <span class="cst-sous">objets :</span>
-                                    <span v-if="!quete.regles.repaire_des_voleurs.objets" class="cst-sous">tout le butin</span>
-                                    <span v-for="slug in quete.regles.repaire_des_voleurs.objets ?? []" :key="`rdvo${slug}`" class="cst-puce">{{ nomDe('objets', slug) }}
-                                        <button type="button" class="cst-icone" title="Retirer"
-                                            @click="(() => { const r = quete.regles.repaire_des_voleurs; r.objets = r.objets.filter((x) => x !== slug); if (!r.objets.length) delete r.objets; })()"><MSym n="close" :size="12" /></button>
+                                <template v-if="quete.regles?.repaire_des_voleurs">
+                                    <span class="cst-ligne">
+                                        <span class="cst-sous">le butin va dans :</span>
+                                        <select :value="quete.regles.repaire_des_voleurs.salle ?? ''" class="cst-input"
+                                            @change="$event.target.value ? (quete.regles.repaire_des_voleurs.salle = $event.target.value) : delete quete.regles.repaire_des_voleurs.salle">
+                                            <option value="">— perdu (aucune salle)</option>
+                                            <option v-for="sa in quete.salles_ouvertes" :key="`rdv${sa}`" :value="sa">{{ sa }}</option>
+                                        </select>
                                     </span>
-                                    <select class="cst-input" @change="$event.target.value && (quete.regles.repaire_des_voleurs.objets = [...(quete.regles.repaire_des_voleurs.objets ?? []), $event.target.value]); $event.target.value = ''">
-                                        <option value="">+ objet…</option>
-                                        <option v-for="o in catalogues.objets ?? []" :key="`rdvc${o.slug}`" :value="o.slug">{{ o.nom }}</option>
-                                    </select>
-                                </span>
+                                    <span v-for="(o, k) in quete.regles.repaire_des_voleurs.objets ?? []" :key="`rdvo${k}`" class="cst-ligne">
+                                        <span class="cst-sous">objet clé :</span>
+                                        <select v-model="o.slug" class="cst-input">
+                                            <option v-for="c in catalogues.objets" :key="`rdvc${c.slug}`" :value="c.slug">{{ c.nom }}</option>
+                                        </select>
+                                        <span class="cst-sous">revient en</span>
+                                        <input v-model.number="o.x" type="number" min="0" class="cst-input cst-num" title="x" />
+                                        <input v-model.number="o.y" type="number" min="0" class="cst-input cst-num" title="y" />
+                                        <button type="button" class="cst-icone" title="Retirer"
+                                            @click="(() => { const r = quete.regles.repaire_des_voleurs; r.objets.splice(k, 1); if (!r.objets.length) delete r.objets; })()"><MSym n="close" :size="12" /></button>
+                                    </span>
+                                    <button type="button" class="cst-btn ghost" title="Un objet clé (une clé de quête…) et la case où il réapparaît s'il est emporté"
+                                        @click="(quete.regles.repaire_des_voleurs.objets ??= []).push({ slug: (catalogues.objets.find((c) => c.slug === 'cle-de-cristal') ?? catalogues.objets[0])?.slug ?? '', x: 0, y: 0 })">
+                                        <MSym n="add" :size="14" /> objet clé
+                                    </button>
+                                </template>
                                 <!-- Lot E2 (First Light q. 10 A) : la salle des morts. -->
                                 <label class="cst-case" title="Un mort-vivant qui tomberait dans cette salle lance un dé rouge, +1 par autre mort-vivant de la salle : à 6 ou plus, il est épargné.">
                                     <input type="checkbox" :checked="!!quete.regles?.salle_des_morts"

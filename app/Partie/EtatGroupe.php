@@ -641,6 +641,10 @@ final class EtatGroupe
             // LES MARQUEURS FOUILLABLES (lot E2, First Light q. 1) : les tuiles encore là, hors du brouillard.
             ...(($marqueurs = array_values(array_filter(\App\Partie\Classique\MarqueursFouillables::restants($quete),
                 fn (array $c) => ($cases[$c['y']][$c['x']] ?? 'b') !== 'b'))) !== [] ? ['marqueurs' => $marqueurs] : []),
+            // LE REPAIRE DES VOLEURS (lot E4, Frozen Horror q. 10 K) : les objets clés volés, reposés sur leur case, hors du brouillard.
+            ...(($reposes = array_values(array_map(fn (array $o) => ['x' => $o['x'], 'y' => $o['y'], 'nom' => $o['nom']],
+                array_filter(app(\App\Partie\Classique\RepaireDesVoleurs::class)->reposes($quete),
+                    fn (array $o) => ($cases[$o['y']][$o['x']] ?? 'b') !== 'b')))) !== [] ? ['objets_reposes' => $reposes] : []),
             // LES MIROIRS (lot E4, Mage of the Mirror q. 9 B ; Dread Moon q. 7 G) : chaque bout d'un miroir de la quête, hors du
             // brouillard. `exige` : l'objet à porter pour le traverser ; `sens_unique` : on ne le traverse que dans un sens.
             ...(($miroirs = array_values(array_filter(\App\Partie\Classique\PassagesDUnPas::miroirs($quete),

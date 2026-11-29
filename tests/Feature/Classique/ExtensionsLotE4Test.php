@@ -588,27 +588,67 @@ it('sans repaire des voleurs, l\'objet emporté est perdu pour de bon — comme 
     expect($partie['heros']->inventaire()->with('objet')->get()->contains(fn ($l) => $l->objet->nom === 'Clé de cristal'))->toBeFalse();
 });
 
-it('René, 2026-11-29 : avec une liste d\'objets, seuls ceux-là reviennent au repaire — un autre objet emporté est perdu', function () {
+it('René, 2026-11-29 : un objet CLÉ emporté réapparaît sur SA case — dessiné sur la carte, repris au contact pour l\'action', function () {
     $campagne = campagneE4([
         'monstres' => [['slug' => 'gremlin-des-glaces', 'x' => 3, 'y' => 3]],
-        'regles' => ['repaire_des_voleurs' => ['salle' => 'galerie', 'objets' => ['cle-de-cristal']]],
+        'regles' => ['repaire_des_voleurs' => ['objets' => [['slug' => 'cle-de-cristal', 'x' => 10, 'y' => 4]]]],
     ]);
     expect(codesE4($campagne))->toBe([]);
     $partie = partieE4($this, $campagne, [['alice', 'Albrecht', 'barbare']]);
+    $quete = $partie['quete'];
 
+    // Un objet qui n'est pas un objet clé, sans salle de repaire : perdu, comme sans la règle.
     fuiteDuVoleurE4($partie, volEnCoursE4($partie, $partie['heros'], 'charme-lunaire'));
-    expect(data_get($partie['quete']->fresh()->drapeaux, '_repaire_des_voleurs'))->toBeNull();
+    expect(data_get($quete->fresh()->drapeaux, '_objets_reposes'))->toBeNull()
+        ->and(data_get($quete->fresh()->drapeaux, '_repaire_des_voleurs'))->toBeNull();
 
+    // La clé de cristal, objet clé : posée en (10, 4).
     fuiteDuVoleurE4($partie, volEnCoursE4($partie, $partie['heros'], 'cle-de-cristal'));
-    expect(collect(data_get($partie['quete']->fresh()->drapeaux, '_repaire_des_voleurs'))->pluck('objet_nom')->all())->toBe(['Clé de cristal']);
+    expect(data_get($quete->fresh()->drapeaux, '_objets_reposes.0.x'))->toBe(10)
+        ->and(data_get($quete->fresh()->drapeaux, '_objets_reposes.0.y'))->toBe(4);
+
+    // Publiée sur la carte une fois la salle découverte.
+    $quete->update(['salles_decouvertes' => [0, 1]]);
+    $carte = $this->getJson("/api/groupes/{$partie['code']}/etat")->assertOk()->json('carte');
+    expect($carte['objets_reposes'] ?? null)->toBe([['x' => 10, 'y' => 4, 'nom' => 'Clé de cristal']]);
+
+    // Loin de la case : rien à reprendre ; au contact : l'action est offerte, et la clé revient intacte.
+    placerE4($partie, $partie['heros'], 3, 4);
+    expect(menuE4($partie, $partie['heros']))->not->toContain('reprendre_objet_0');
+    placerE4($partie, $partie['heros'], 9, 4);
+    expect(menuE4($partie, $partie['heros']))->toContain('reprendre_objet_0');
+    choixE4($this, $partie, 'reprendre_objet_0', ['k' => 0, 'x' => 10, 'y' => 4])->assertStatus(202);
+
+    $ligne = $partie['heros']->inventaire()->with('objet')->get()->first(fn ($l) => $l->objet->nom === 'Clé de cristal');
+    expect($ligne)->not->toBeNull()
+        ->and((int) $ligne->charges)->toBe(2)
+        ->and(data_get($quete->fresh()->drapeaux, '_objets_reposes'))->toBeNull()
+        ->and(menuE4($partie, $partie['heros']))->not->toContain('reprendre_objet_0');
 });
 
-it('le repaire des voleurs se valide : une salle ouverte qui se fouille, des objets du catalogue', function (mixed $valeur, array $regles, string $code) {
+it('objets clés ET salle : la clé revient sur sa case, le reste du butin dans la salle du repaire', function () {
+    $campagne = campagneE4([
+        'monstres' => [['slug' => 'gremlin-des-glaces', 'x' => 3, 'y' => 3]],
+        'regles' => ['repaire_des_voleurs' => ['salle' => 'galerie', 'objets' => [['slug' => 'cle-de-cristal', 'x' => 10, 'y' => 4]]]],
+    ]);
+    expect(codesE4($campagne))->toBe([]);
+    $partie = partieE4($this, $campagne, [['alice', 'Albrecht', 'barbare']]);
+    fuiteDuVoleurE4($partie, volEnCoursE4($partie, $partie['heros'], 'charme-lunaire'));
+    fuiteDuVoleurE4($partie, volEnCoursE4($partie, $partie['heros'], 'cle-de-cristal'));
+    $drapeaux = $partie['quete']->fresh()->drapeaux;
+    expect(collect($drapeaux['_repaire_des_voleurs'] ?? [])->pluck('objet_nom')->all())->toBe(['Charme lunaire'])
+        ->and(collect($drapeaux['_objets_reposes'] ?? [])->pluck('objet_nom')->all())->toBe(['Clé de cristal']);
+});
+
+it('le repaire des voleurs se valide : une salle ouverte qui se fouille, des objets clés du catalogue sur une case jouable', function (mixed $valeur, array $regles, string $code) {
     expect(codesE4(campagneE4(['regles' => ['repaire_des_voleurs' => $valeur, ...$regles]])))->toContain($code);
 })->with([
+    'ni salle ni objets' => [[], [], 'valeur_invalide'],
     'salle inconnue' => [['salle' => 'nulle-part'], [], 'salle_inconnue'],
     'pas un objet' => ['galerie', [], 'type_invalide'],
     'une salle sans fouille' => [['salle' => 'galerie'], ['sans_fouille' => ['galerie']], 'valeur_invalide'],
-    'un objet inconnu' => [['salle' => 'galerie', 'objets' => ['bidule']], [], 'catalogue_inconnu'],
-    'une liste vide' => [['salle' => 'galerie', 'objets' => []], [], 'type_invalide'],
+    'un objet inconnu' => [['objets' => [['slug' => 'bidule', 'x' => 10, 'y' => 4]]], [], 'catalogue_inconnu'],
+    'un objet deux fois' => [['objets' => [['slug' => 'cle-de-cristal', 'x' => 10, 'y' => 4], ['slug' => 'cle-de-cristal', 'x' => 9, 'y' => 4]]], [], 'valeur_invalide'],
+    'une case hors du plateau' => [['objets' => [['slug' => 'cle-de-cristal', 'x' => 99, 'y' => 4]]], [], 'hors_plateau'],
+    'une liste vide' => [['objets' => []], [], 'valeur_invalide'],
 ]);

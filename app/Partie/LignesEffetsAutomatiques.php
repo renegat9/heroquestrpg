@@ -605,7 +605,9 @@ trait LignesEffetsAutomatiques
         // Lot E4 (mode classique) : la quête a un repaire des voleurs — l'objet y est entreposé, pas perdu.
         if (isset($a['repaire'])) {
             return [['texte' => ((string) ($a['monstre'] ?? 'Le voleur')).' s\'échappe avec '.((string) ($a['objet'] ?? 'l\'objet volé'))
-                .($cible !== null ? " de {$cible}" : '').' : il l\'emporte dans son repaire', 'ton' => 'echec']];
+                .($cible !== null ? " de {$cible}" : '').(isset($a['repaire']['case'])
+                    ? ' : il l\'abandonne dans sa cachette, on pourra l\'y reprendre'
+                    : ' : il l\'emporte dans son repaire'), 'ton' => 'echec']];
         }
 
         return [['texte' => ((string) ($a['objet'] ?? 'L\'objet volé')).($cible !== null ? " de {$cible}" : '').' est perdu pour de bon : '

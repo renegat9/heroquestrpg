@@ -765,6 +765,7 @@ final class ResolveurTour
                 'garder_carte' => $this->resoudreCarteGardee($groupe, $quete, $personnage, $etat, $option, $acteur),
                 'traverser_portail' => $this->resoudreTraversePortail($groupe, $quete, $personnage, $etat, $option, $acteur),
                 'fouille_marqueur' => $this->resoudreFouilleMarqueur($groupe, $quete, $personnage, $etat, $option, $acteur),
+                'reprendre_objet' => $this->resoudreReprendreObjet($groupe, $quete, $personnage, $etat, $option, $acteur),
                 'passage_d_un_pas' => $this->resoudrePassageDUnPas($groupe, $quete, $personnage, $etat, $option, $acteur),
                 'bataille_diriger' => $this->journaliserBataille($groupe, app(\App\Partie\Classique\Bataille::class)->diriger($quete, $personnage, (int) ($option['parametres']['instance_id'] ?? 0)), $acteur),
                 'bataille_coup' => $this->journaliserBataille($groupe, app(\App\Partie\Classique\Bataille::class)->frapper($groupe, $quete, $personnage, $etat, (int) ($option['parametres']['cible_id'] ?? -1)), $acteur),
@@ -18205,6 +18206,15 @@ final class ResolveurTour
     {
         $payload = app(\App\Partie\Classique\MarqueursFouillables::class)->fouiller($quete, $personnage, $etat,
             (int) ($option['parametres']['x'] ?? -1), (int) ($option['parametres']['y'] ?? -1));
+        Journal::ajouter($groupe, 'action', $payload, $acteur);
+
+        return $payload;
+    }
+
+    /** LE REPAIRE DES VOLEURS (lot E4, Frozen Horror q. 10 K) : l'objet clé reposé sur sa case, revalidé, revient au héros. */
+    private function resoudreReprendreObjet(Groupe $groupe, Quete $quete, Personnage $personnage, EtatPersonnageQuete $etat, array $option, array $acteur): array
+    {
+        $payload = app(\App\Partie\Classique\RepaireDesVoleurs::class)->reprendre($quete, $personnage, $etat, (int) ($option['parametres']['k'] ?? -1));
         Journal::ajouter($groupe, 'action', $payload, $acteur);
 
         return $payload;

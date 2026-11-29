@@ -166,6 +166,8 @@ const reserve = computed(() => props.carte?.reserve ?? null);
 const tunnels = computed(() => props.carte?.tunnels ?? []);
 // LES MARQUEURS FOUILLABLES (mode classique, lot E2, First Light q. 1) : les tuiles à fouiller (`carte.marqueurs`).
 const marqueurs = computed(() => props.carte?.marqueurs ?? []);
+// LE REPAIRE DES VOLEURS (lot E4) : les objets clés volés, reposés sur leur case (`carte.objets_reposes`).
+const objetsReposes = computed(() => props.carte?.objets_reposes ?? []);
 // LES MIROIRS (lot E4) : les bouts publiés hors brouillard — `exige` et `sens_unique` sont décidés par le serveur.
 const miroirs = computed(() => props.carte?.miroirs ?? []);
 const zoneCells = computed(() => props.traps.flatMap((t) => (t.zone ?? [])
@@ -452,6 +454,15 @@ const jetonsPlaces = computed(() => {
             :style="{ gridColumn: mq.x + 1, gridRow: mq.y + 1, zIndex: 4 }"
         >
             <div class="dg-marqueur" title="À fouiller">✦</div>
+        </div>
+
+        <!-- LE REPAIRE DES VOLEURS (lot E4, Frozen Horror q. 10 K) : un objet clé abandonné par le voleur, à reprendre. -->
+        <div
+            v-for="(ob, k) in objetsReposes" :key="`ob${k}`"
+            class="dg-trap-holder"
+            :style="{ gridColumn: ob.x + 1, gridRow: ob.y + 1, zIndex: 4 }"
+        >
+            <div class="dg-objet-repose" :title="`${ob.nom} — à reprendre`"><MSym n="key" :size="14" /></div>
         </div>
 
         <!-- LES MIROIRS (lot E4, Mage of the Mirror q. 9 B ; Dread Moon q. 7 G) : un bout de miroir — une glace en losange, « sens
@@ -916,6 +927,8 @@ const jetonsPlaces = computed(() => {
 .dg-reserve { position: absolute; right: 2%; bottom: 2%; min-width: 46%; padding: 0 3px; border-radius: 4px; font-size: 0.62em; font-weight: 700;
     line-height: 1.5; text-align: center; color: #fff; background: oklch(0.5 0.17 25 / 0.92); box-shadow: 0 0 0 1px oklch(0.3 0.1 25); pointer-events: auto; }
 /* Marqueur fouillable (lot E2) : une petite étoile pâle dans le coin, qui ne cache pas la figure posée dessus. */
+.dg-objet-repose { position: absolute; inset: 14%; display: grid; place-items: center; color: oklch(0.88 0.12 85); background: oklch(0.25 0.04 85 / 0.7);
+    border-radius: 50%; box-shadow: 0 0 6px oklch(0.8 0.12 85 / 0.8); pointer-events: auto; }
 .dg-marqueur { position: absolute; left: 4%; top: 2%; font-size: 0.7em; color: oklch(0.85 0.06 85); text-shadow: 0 0 2px #000; pointer-events: auto; }
 /* Miroirs (lot E4) : une glace en losange argenté, plus pâle que le piège et que l'épreuve ; le sens unique a son liseré pointillé. */
 .dg-miroir { position: absolute; inset: 8%; display: grid; place-items: center; font-size: 0.9em; line-height: 1; pointer-events: auto;

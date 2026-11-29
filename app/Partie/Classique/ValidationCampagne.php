@@ -3028,26 +3028,45 @@ final class ValidationCampagne
                 $this->refuser(self::chemin($position, $cleBool), self::TYPE_INVALIDE, 'true est attendu (ou la clé absente)');
             }
         }
-        // Lot E4 (Frozen Horror p. 4, q. 10 K) : le repaire des voleurs — `{salle, objets?}` : une salle ouverte de la quête, et
-        // les objets qui y reviennent (slugs du catalogue ; absents = tout le butin) (`RepaireDesVoleurs`).
+        // Lot E4 (Frozen Horror p. 4, q. 10 K) : le repaire des voleurs — `{salle?, objets?: [{slug, x, y}]}` : la salle où va le
+        // butin, et les objets CLÉS qui reviennent chacun sur sa case (René, 2026-11-29) (`RepaireDesVoleurs`).
         if (array_key_exists('repaire_des_voleurs', $regles)) {
             $ici = self::chemin($position, 'repaire_des_voleurs');
             if (($repaire = $this->enObjet($regles['repaire_des_voleurs'], $ici)) !== null) {
-                $this->cles($repaire, $ici, ['salle'], ['objets']);
-                $salle = $repaire['salle'] ?? null;
-                if (! is_string($salle) || $salle === '') {
-                    $this->refuser("$ici.salle", self::TYPE_INVALIDE, 'un identifiant de salle est attendu');
-                } elseif ($this->ouvertesFiables && ! isset($this->ouvertes[$salle])) {
-                    $this->refuser("$ici.salle", self::SALLE_INCONNUE, "« $salle » n'est pas une salle ouverte de cette quête");
-                } elseif (in_array($salle, (array) ($regles['sans_fouille'] ?? []), true)) {
-                    $this->refuser("$ici.salle", self::VALEUR_INVALIDE, "« $salle » ne se fouille pas (sans_fouille) : le butin des voleurs n'y serait jamais repris");
+                $this->cles($repaire, $ici, [], ['salle', 'objets']);
+                if (! array_key_exists('salle', $repaire) && ! array_key_exists('objets', $repaire)) {
+                    $this->refuser($ici, self::VALEUR_INVALIDE, 'une salle (le butin) ou des objets clés avec leur case : au moins l\'un des deux');
+                }
+                if (array_key_exists('salle', $repaire)) {
+                    $salle = $repaire['salle'];
+                    if (! is_string($salle) || $salle === '') {
+                        $this->refuser("$ici.salle", self::TYPE_INVALIDE, 'un identifiant de salle est attendu');
+                    } elseif ($this->ouvertesFiables && ! isset($this->ouvertes[$salle])) {
+                        $this->refuser("$ici.salle", self::SALLE_INCONNUE, "« $salle » n'est pas une salle ouverte de cette quête");
+                    } elseif (in_array($salle, (array) ($regles['sans_fouille'] ?? []), true)) {
+                        $this->refuser("$ici.salle", self::VALEUR_INVALIDE, "« $salle » ne se fouille pas (sans_fouille) : le butin des voleurs n'y serait jamais repris");
+                    }
                 }
                 if (array_key_exists('objets', $repaire)) {
-                    if (! is_array($repaire['objets']) || ! array_is_list($repaire['objets']) || $repaire['objets'] === []) {
-                        $this->refuser("$ici.objets", self::TYPE_INVALIDE, 'une liste non vide de slugs d\'objets est attendue (ou la clé absente : tout le butin)');
-                    } else {
-                        foreach ($repaire['objets'] as $k => $slug) {
-                            $this->slugCatalogue($repaire['objets'], (string) $k, "$ici.objets", 'objets');
+                    $objets = $this->enListe($repaire['objets'], "$ici.objets");
+                    if ($objets === []) {
+                        $this->refuser("$ici.objets", self::VALEUR_INVALIDE, 'au moins un objet clé (ou la clé absente)');
+                    }
+                    $vus = [];
+                    foreach ((array) $objets as $k => $o) {
+                        $la = "$ici.objets.$k";
+                        if (($objet = $this->enObjet($o, $la)) === null) {
+                            continue;
+                        }
+                        $this->cles($objet, $la, ['slug', 'x', 'y']);
+                        if (($slug = $this->slugCatalogue($objet, 'slug', $la, 'objets')) !== null) {
+                            if (isset($vus[$slug])) {
+                                $this->refuser("$la.slug", self::VALEUR_INVALIDE, "« $slug » a déjà sa case de retour");
+                            }
+                            $vus[$slug] = true;
+                        }
+                        if (($cellule = $this->cellule($objet, $la)) !== null && $this->salleFermeeEn($cellule[0], $cellule[1])) {
+                            $this->refuser($la, self::DANS_SALLE_FERMEE, 'la case de retour tombe dans une salle fermée');
                         }
                     }
                 }

@@ -198,6 +198,8 @@ final class JournalCombat
         'portail_monstre' => true,
         // Lot E2 : la fouille d'un marqueur (First Light q. 1, les éclaireurs tombés) — les effets suivent, annoncés comme une note.
         'fouille_marqueur' => true,
+        // Lot E4 : un objet clé volé, reposé sur sa case par le repaire des voleurs (Frozen Horror q. 10 K), repris par un héros.
+        'objet_repris' => true,
         // Lot E2 : la bataille (First Light q. 6) — le guerrier choisi, chaque coup, et la fin.
         'bataille_diriger' => true,
         'bataille_coup' => true,
@@ -1591,6 +1593,10 @@ final class JournalCombat
             'fouille_marqueur' => [[
                 'texte' => ($a['nom'] ?? $acteurNom).' : '.mb_strtolower((string) ($a['libelle'] ?? 'fouille')),
                 'ton' => 'info',
+            ]],
+            'objet_repris' => [[
+                'texte' => ($a['nom'] ?? $acteurNom).' reprend '.((string) ($a['objet'] ?? 'l\'objet')).', abandonné par le voleur',
+                'ton' => 'succes',
             ]],
             'portail' => [[
                 'texte' => ($a['nom'] ?? $acteurNom).' franchit le portail '.(int) ($a['depuis'] ?? 0).' et ressort au portail '.(int) ($a['numero'] ?? 0)

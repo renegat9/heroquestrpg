@@ -3760,6 +3760,19 @@ final class MenuMoteur
             }
         }
 
+        // LE REPAIRE DES VOLEURS (mode classique, lot E4 — Frozen Horror q. 10 K) : un objet clé volé, reposé sur sa case, se
+        // reprend pour une ACTION, sur la case ou au contact (`Classique\RepaireDesVoleurs::aPortee()`, que le résolveur relit).
+        if (! $aJoue && $etat !== null && $quete->estConstruite()) {
+            foreach (app(\App\Partie\Classique\RepaireDesVoleurs::class)->aPortee($quete, $etat) as $objet) {
+                $options[] = [
+                    'id' => "reprendre_objet_{$objet['k']}",
+                    'libelle' => "Reprendre : {$objet['nom']}",
+                    'type' => 'reprendre_objet',
+                    'parametres' => ['k' => $objet['k'], 'x' => $objet['x'], 'y' => $objet['y']],
+                ];
+            }
+        }
+
         // LE MUR ILLUSOIRE (mode classique, lot E2 — G1504 q. 3 D) : le toucher, gratuit, s'il est à son contact
         // (`Classique\MursIllusoires::touchables()`, que le résolveur relit).
         if (! $aJoue && $etat !== null && $quete->estConstruite()) {

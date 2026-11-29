@@ -180,8 +180,10 @@ final class CoffresPieges
 
     /**
      * LOT E4 — le sort du piège frappe les héros de la salle qu'il désigne, au plus `sort_cibles`. Qui les désigne, le livret ne
-     * le dit pas : le moteur prend, comme pour un sort de contrôle du MJ (`MoteurDread::cibleControle()`), les plus faibles en
-     * Esprit d'abord (`attribut_mind`, puis id), parmi les héros DEBOUT dans la salle, non tombés et pas déjà sous la condition.
+     * le dit pas ; René a tranché (2026-11-29) : « endormir les héros les plus proches et si égalité d'aller au hasard ». Parmi
+     * les héros DEBOUT dans la salle, non tombés et pas déjà sous la condition : les plus PROCHES du coffre d'abord (en cases,
+     * comptées à angle droit jusqu'à la case la plus proche de son emprise — `Coffre` de la salle ; sans coffre posé, depuis le
+     * fouilleur qui l'a ouvert), une égalité tranchée AU HASARD (le lanceur de dés injectable : seedable en test).
      * Une seule ligne `sort_dread` pour la salle, lue par `JournalCombat::piegeDeclenche()`.
      *
      * @return array<string, mixed>
@@ -196,8 +198,11 @@ final class CoffresPieges
             ->filter(fn (EtatPersonnageQuete $e) => ! $e->tombe && $e->position_x !== null && $e->personnage !== null
                 && Salles::indexDe((array) ($grille['salles'] ?? []), (int) $e->position_x, (int) $e->position_y) === $salleIndex
                 && ! $this->dread->herosSousCondition($e->personnage, $condition))
-            ->sortBy(fn (EtatPersonnageQuete $e) => (int) $e->personnage->attribut_mind * 1000000 + (int) $e->personnage_id)
+            ->map(fn (EtatPersonnageQuete $e) => ['etat' => $e, 'cle' => $this->distanceAuCoffre($quete, $salleIndex, $etat, $e) * 1000
+                + $this->hasard()])
+            ->sortBy('cle')
             ->take($nombre)
+            ->pluck('etat')
             ->values();
 
         $resultats = [];
@@ -223,6 +228,35 @@ final class CoffresPieges
         Journal::ajouter($groupe, 'action', $payload, ['type' => 'personnage', 'id' => $personnage->id, 'nom' => $personnage->nom]);
 
         return $payload;
+    }
+
+    /**
+     * La distance, en cases à angle droit, du héros `$e` au coffre de la salle (la case la plus proche de son emprise). Sans coffre
+     * posé dans la salle : depuis le fouilleur `$fouilleur`, qui vient de l'ouvrir.
+     */
+    private function distanceAuCoffre(Quete $quete, int $salleIndex, EtatPersonnageQuete $fouilleur, EtatPersonnageQuete $e): int
+    {
+        $idsCoffre = \App\Models\Mobilier::where('nom', 'Coffre')->pluck('id')->all();
+        $cellules = [];
+        foreach ((array) data_get($quete->carte?->grille, 'mobilier', []) as $entree) {
+            if ((int) ($entree['salle'] ?? -1) === $salleIndex && in_array((int) ($entree['mobilier_id'] ?? 0), $idsCoffre, true)
+                && ! \App\Partie\MoteurMobilier::estDetruite($entree)) {
+                $cellules = [...$cellules, ...\App\Partie\Grille::cellulesEmprise((int) $entree['x'], (int) $entree['y'], (int) $entree['l'], (int) $entree['h'])];
+            }
+        }
+        if ($cellules === []) {
+            $cellules = [['x' => (int) $fouilleur->position_x, 'y' => (int) $fouilleur->position_y]];
+        }
+
+        return min(array_map(fn (array $c) => abs((int) $c['x'] - (int) $e->position_x) + abs((int) $c['y'] - (int) $e->position_y), $cellules));
+    }
+
+    /** Un rang au hasard (0–215) pour trancher une égalité : trois dés du lanceur injectable. */
+    private function hasard(): int
+    {
+        $des = app(\App\Engine\Des\LanceurDes::class);
+
+        return ($des->d6() - 1) * 36 + ($des->d6() - 1) * 6 + ($des->d6() - 1);
     }
 
     private function piege(array $coffre): ?Piege

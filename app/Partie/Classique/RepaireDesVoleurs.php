@@ -4,28 +4,32 @@ declare(strict_types=1);
 
 namespace App\Partie\Classique;
 
+use App\Models\EtatPersonnageQuete;
 use App\Models\Inventaire;
 use App\Models\Objet;
 use App\Models\Personnage;
 use App\Models\Quete;
+use App\Partie\Grille;
 use App\Partie\Salles;
+use Illuminate\Validation\ValidationException;
 
 /**
  * LE REPAIRE DES VOLEURS — lot E4, *The Frozen Horror* (F5815). La tuile « Ice Gremlin Treasure Room » (p. 4) : « Ice Gremlins
  * steal anything they can get their cold hands on. Their booty is all stored in this room. » ; quête 10, note K (p. 17) : « If
  * the crystal key was stolen from the heroes by Ice Gremlins, the key will be here and can be reclaimed by the heroes. »
  *
- * `regles.repaire_des_voleurs: {salle: "<id de salle ouverte>", objets?: [slug…]}` — `objets` absent : tout le butin y va ;
- * présent : seuls ces objets (René, 2026-11-29 : « un endroit de retour en cas de disparition d'un objet spécifique »). Sans la règle, un objet volé dont le voleur sort de la vue est perdu
- * pour de bon (`MoteurDread::voler()`, fiche du Gremlin p. 37 : « the Ice Gremlin has escaped with the item ») — et une clé de
- * quête volée rendait la quête impossible à finir. Avec elle :
- * - **l'objet n'est pas perdu, il est ENTREPOSÉ** dans la salle nommée (`quetes.drapeaux._repaire_des_voleurs`, la ligne
- *   d'inventaire telle qu'elle a été volée : charges et améliorations comprises) ; le fil dit où il est parti ;
- * - **on le reprend en fouillant le trésor de cette salle** (« can be reclaimed ») : le héros qui fouille reçoit TOUT ce qui y
- *   est entreposé, EN PLUS de la fouille (carte, note ou coffre se jouent comme d'habitude — même politique que la table du
- *   sorcier). Décision écrite : c'est le fouilleur qui reprend tout, comme le trésor d'une fouille ; le livret ne dit pas
- *   à qui revient chaque objet, et les héros peuvent ensuite se le donner (`DonObjet`) ;
- * - un Gremlin TUÉ avant de sortir de vue rend l'objet à son propriétaire, comme avant (`restituerButinsRecuperes()`).
+ * `regles.repaire_des_voleurs: {salle?: "<id de salle ouverte>", objets?: [{slug, x, y}]}` (au moins l'une des deux clés). Sans la
+ * règle, un objet volé dont le voleur sort de la vue est perdu pour de bon (`MoteurDread::voler()`, fiche du Gremlin p. 37 : « the
+ * Ice Gremlin has escaped with the item ») — et une clé de quête volée rendait la quête impossible à finir. Avec elle :
+ * - **un objet clé** (`objets`, René, 2026-11-29 : « il faut qu'on puisse avoir un repère et un repositionnement spécifique pour
+ *   des objets clés ») **réapparaît sur SA case** : posé sur le plateau, dessiné sur la carte (`carte.objets_reposes`, hors
+ *   brouillard), et un héros sur la case ou à son contact le REPREND pour son action (`reprendre_objet_{k}` — même politique que
+ *   les marqueurs fouillables de First Light). L'objet garde ses charges et améliorations ;
+ * - **tout autre objet** est ENTREPOSÉ dans la `salle` (« Their booty is all stored in this room ») et revient au héros qui fouille
+ *   le trésor de cette salle, EN PLUS de la fouille (décision écrite : le fouilleur reprend tout ; les héros se le donnent ensuite) ;
+ *   sans `salle`, il est perdu, comme sans la règle ;
+ * - un voleur TUÉ avant de sortir de vue rend l'objet à son propriétaire, comme avant (`restituerButinsRecuperes()`).
+ * États durables : `quetes.drapeaux._repaire_des_voleurs` (le butin de la salle) et `._objets_reposes` (les objets clés posés).
  * Le mode RPG n'a pas cette règle : rien ne change pour lui (la clé n'existe que dans un document construit).
  */
 final class RepaireDesVoleurs
@@ -34,50 +38,141 @@ final class RepaireDesVoleurs
 
     public const REPERE = 'repaire_des_voleurs';
 
-    /** La salle du repaire de cette quête, ou `null` (pas de règle, ou quête générée). */
-    public function salle(Quete $quete): ?string
+    public const REPOSES = '_objets_reposes';
+
+    /** La règle de la quête, ou `null` (pas de règle, ou quête générée). @return array<string, mixed>|null */
+    private function regle(Quete $quete): ?array
     {
         if (! $quete->estConstruite()) {
             return null;
         }
-        $salle = data_get($quete->documentConstruit(), 'regles.repaire_des_voleurs.salle');
+        $regle = data_get($quete->documentConstruit(), 'regles.repaire_des_voleurs');
+
+        return is_array($regle) ? $regle : null;
+    }
+
+    /** La salle du repaire de cette quête, ou `null`. */
+    public function salle(Quete $quete): ?string
+    {
+        $salle = $this->regle($quete)['salle'] ?? null;
 
         return is_string($salle) && $salle !== '' ? $salle : null;
     }
 
-    /**
-     * L'objet volé `$objetId` revient-il au repaire ? Sans liste `objets`, tout le butin y va (« Their booty is all stored in
-     * this room ») ; avec une liste (René, 2026-11-29 : « un endroit de retour en cas de disparition d'un objet spécifique »),
-     * seuls les objets nommés y vont — les autres sont perdus, comme sans la règle.
-     */
-    private function revient(Quete $quete, int $objetId): bool
+    /** La case de retour de l'objet `$objetId`, s'il est un objet clé de la règle. @return array{x: int, y: int}|null */
+    private function caseDeRetour(Quete $quete, int $objetId): ?array
     {
-        $objets = data_get($quete->documentConstruit(), 'regles.repaire_des_voleurs.objets');
-        if (! is_array($objets)) {
-            return true;
-        }
         $nom = Objet::find($objetId)?->nom;
+        if ($nom === null) {
+            return null;
+        }
+        $slug = CatalogueConstructeur::slug($nom);
+        foreach ((array) ($this->regle($quete)['objets'] ?? []) as $o) {
+            if (is_array($o) && ($o['slug'] ?? null) === $slug) {
+                return ['x' => (int) $o['x'], 'y' => (int) $o['y']];
+            }
+        }
 
-        return $nom !== null && in_array(CatalogueConstructeur::slug($nom), $objets, true);
+        return null;
     }
 
     /**
-     * Le voleur est sorti de vue avec `$vol` (la ligne volée, forme de `MoteurDread::voler()`) : l'entreposer au repaire.
-     * Rend la salle du repaire, ou `null` quand la quête n'a pas de repaire (l'objet est alors perdu, comme avant).
+     * Les objets clés posés sur le plateau, avec leur rang `k` (stable tant qu'ils sont là).
+     *
+     * @return list<array{k: int, x: int, y: int, nom: string}>
+     */
+    public function reposes(Quete $quete): array
+    {
+        if ($this->regle($quete) === null) {
+            return [];
+        }
+        $reposes = [];
+        foreach (array_values((array) data_get($quete->drapeaux, self::REPOSES, [])) as $k => $o) {
+            $reposes[] = ['k' => $k, 'x' => (int) $o['x'], 'y' => (int) $o['y'], 'nom' => (string) ($o['objet_nom'] ?? 'Objet')];
+        }
+
+        return $reposes;
+    }
+
+    /** Les objets clés que ce héros peut reprendre : sur leur case ou à son contact. @return list<array{k: int, x: int, y: int, nom: string}> */
+    public function aPortee(Quete $quete, EtatPersonnageQuete $etat): array
+    {
+        if ($etat->tombe || $etat->position_x === null) {
+            return [];
+        }
+        $x = (int) $etat->position_x;
+        $y = (int) $etat->position_y;
+
+        return array_values(array_filter($this->reposes($quete), fn (array $o) => ($o['x'] === $x && $o['y'] === $y)
+            || Grille::sontAdjacentes($x, $y, $o['x'], $o['y'], carte: $quete->carte)));
+    }
+
+    /**
+     * L'action « Reprendre » : revalidée (la liste du menu), l'objet revient au héros, intact.
+     *
+     * @return array<string, mixed> le résultat moteur `objet_repris`
+     */
+    public function reprendre(Quete $quete, Personnage $heros, EtatPersonnageQuete $etat, int $k): array
+    {
+        if (! collect($this->aPortee($quete, $etat))->contains(fn (array $o) => $o['k'] === $k)) {
+            throw ValidationException::withMessages(['option_id' => 'Rien à reprendre ici.']);
+        }
+        $drapeaux = (array) $quete->relire('drapeaux')->drapeaux;
+        $reposes = array_values((array) ($drapeaux[self::REPOSES] ?? []));
+        $vol = $reposes[$k];
+        array_splice($reposes, $k, 1);
+        if ($reposes === []) {
+            unset($drapeaux[self::REPOSES]);
+        } else {
+            $drapeaux[self::REPOSES] = $reposes;
+        }
+        $quete->update(['drapeaux' => $drapeaux]);
+        $this->rendre($heros, $vol);
+
+        return ['type' => 'objet_repris', 'personnage_id' => (int) $heros->id, 'nom' => (string) $heros->nom,
+            'objet' => (string) ($vol['objet_nom'] ?? ''), 'x' => (int) $vol['x'], 'y' => (int) $vol['y']];
+    }
+
+    /** @param array<string, mixed> $vol */
+    private function rendre(Personnage $heros, array $vol): void
+    {
+        Inventaire::create([
+            'personnage_id' => $heros->id,
+            'objet_id' => $vol['objet_id'],
+            'emplacement' => $vol['emplacement'] ?? 'sac',
+            'quantite' => $vol['quantite'] ?? 1,
+            'charges' => $vol['charges'] ?? null,
+            'ameliorations' => $vol['ameliorations'] ?? null,
+        ]);
+    }
+
+    /**
+     * Le voleur est sorti de vue avec `$vol` (la ligne volée, forme de `MoteurDread::voler()`) : un objet clé est posé sur sa case,
+     * tout autre objet entreposé dans la salle du repaire. Rend où il est parti (`{case: {x, y}}` ou `{salle: id}`), ou `null`
+     * quand la quête ne le rattrape pas (l'objet est alors perdu, comme avant).
      *
      * @param  array<string, mixed>  $vol
+     * @return array<string, mixed>|null
      */
-    public function entreposer(Quete $quete, array $vol): ?string
+    public function entreposer(Quete $quete, array $vol): ?array
     {
-        $salle = $this->salle($quete);
-        if ($salle === null || ! isset($vol['objet_id']) || ! $this->revient($quete, (int) $vol['objet_id'])) {
+        if ($this->regle($quete) === null || ! isset($vol['objet_id'])) {
             return null;
         }
         $drapeaux = (array) $quete->relire('drapeaux')->drapeaux;
+        if (($case = $this->caseDeRetour($quete, (int) $vol['objet_id'])) !== null) {
+            $drapeaux[self::REPOSES] = [...array_values((array) ($drapeaux[self::REPOSES] ?? [])), [...$vol, ...$case]];
+            $quete->update(['drapeaux' => $drapeaux]);
+
+            return ['case' => $case];
+        }
+        if (($salle = $this->salle($quete)) === null) {
+            return null;
+        }
         $drapeaux[self::DRAPEAU] = [...array_values((array) ($drapeaux[self::DRAPEAU] ?? [])), $vol];
         $quete->update(['drapeaux' => $drapeaux]);
 
-        return $salle;
+        return ['salle' => $salle];
     }
 
     /**
@@ -106,14 +201,7 @@ final class RepaireDesVoleurs
 
         $noms = [];
         foreach ($butin as $vol) {
-            Inventaire::create([
-                'personnage_id' => $heros->id,
-                'objet_id' => $vol['objet_id'],
-                'emplacement' => $vol['emplacement'] ?? 'sac',
-                'quantite' => $vol['quantite'] ?? 1,
-                'charges' => $vol['charges'] ?? null,
-                'ameliorations' => $vol['ameliorations'] ?? null,
-            ]);
+            $this->rendre($heros, $vol);
             $noms[] = (string) ($vol['objet_nom'] ?? Objet::find($vol['objet_id'])?->nom ?? 'un objet');
         }
 

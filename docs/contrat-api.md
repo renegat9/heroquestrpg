@@ -7520,9 +7520,10 @@ les vocabulaires fermés : `MotsClesPiege` (les clés d'effet des pièges), `Mot
   (`{salle, piege: "piege-de-sommeil"}`, sans `degats`).
   - Déclenchement : la fouille du trésor de la salle, piège non désamorcé — le tour du fouilleur s'arrête, comme pour tout
     piège de coffre (E1). Désarmement et détection : ceux du piège de coffre (`CoffresPieges`).
-  - `sort_cibles: 2` = « up to two of the heroes » : **le livret ne dit pas qui les choisit**. Décision écrite : le moteur
-    prend les héros DEBOUT DANS LA SALLE, non tombés et pas déjà endormis, les plus faibles en Esprit d'abord (`attribut_mind`
-    croissant, puis id) — la même préférence que `MoteurDread::cibleControle()` pour un sort de contrôle du MJ.
+  - `sort_cibles: 2` = « up to two of the heroes » : **le livret ne dit pas qui les choisit**. Décision de René (2026-11-29) : « endormir les héros les
+    plus proches et si égalité d'aller au hasard » — parmi les héros DEBOUT DANS LA SALLE, non tombés et pas déjà endormis, les
+    plus PROCHES du coffre (cases à angle droit jusqu'à la case la plus proche de l'emprise du `Coffre` de la salle ; sans coffre
+    posé, depuis le fouilleur), une égalité tranchée au HASARD (trois d6 du lanceur injectable par héros).
   - Le sort est le Sommeil du catalogue (`SortDreadSeeder`, type `controle`, condition `Endormi`, rupture au tour) : il
     passe par `MoteurDread::lancerSortDePiege()`, qui accepte désormais un sort de CONTRÔLE (un sort de dégâts reste le seul
     cas de la version précédente). Chaque victime reçoit sa ligne `resultats[]` (`cible`, `effet_applique`, `condition`,
@@ -7719,17 +7720,23 @@ q. 10 ; *Mage of the Mirror* (F7539) p. 4 (« Lunarium Flask »), q. 9 B. Tout e
 
 *The Frozen Horror* (F5815) p. 4, tuile « Ice Gremlin Treasure Room » : « Ice Gremlins steal anything they can get their cold
 hands on. Their booty is all stored in this room » ; q. 10 K (p. 17) : « If the crystal key was stolen from the heroes by Ice
-Gremlins, the key will be here and can be reclaimed by the heroes. » **`regles.repaire_des_voleurs: {salle: "<id>", objets?: [slug]}`**
-(`Classique\RepaireDesVoleurs`) — `objets` absent : TOUT le butin y revient (« Their booty is all stored in this room ») ; présent :
-seuls ces objets (René, 2026-11-29 : « un endroit de retour en cas de disparition d'un objet spécifique »), les autres sont perdus :
-- un objet volé (`vol_objet`) dont le voleur sort de la vue n'est plus perdu : il est ENTREPOSÉ (`quetes.drapeaux._repaire_des_voleurs`,
-  la ligne telle qu'elle a été volée, charges et améliorations comprises). L'annonce `objet_perdu` porte alors `repaire: <id>` et le
-  fil dit « s'échappe avec … : il l'emporte dans son repaire » ;
-- le héros qui fouille le TRÉSOR de cette salle reprend TOUT le butin entreposé, en plus de sa fouille (décision écrite : le
-  fouilleur, comme le trésor d'une fouille ; les héros se le donnent ensuite) — annoncé comme une note, repère `repaire_des_voleurs` ;
+Gremlins, the key will be here and can be reclaimed by the heroes. » **`regles.repaire_des_voleurs: {salle?: "<id>", objets?:
+[{slug, x, y}]}`** (`Classique\RepaireDesVoleurs`), au moins l'une des deux clés. Sans la règle (et en RPG), un objet volé dont le
+voleur sort de la vue est perdu. Avec elle :
+- **un objet CLÉ** (`objets`, René, 2026-11-29 : « il faut qu'on puisse avoir un repère et un repositionnement spécifique pour des
+  objets clés ») réapparaît sur SA case : `quetes.drapeaux._objets_reposes`, publié **`carte.objets_reposes: [{x, y, nom}]`** hors
+  brouillard (la table et la manette le dessinent : une clé dorée). Un héros SUR la case ou à son contact a l'ACTION
+  **`reprendre_objet_{k}`** (« Reprendre : <nom> », `parametres {k, x, y}`, revalidée par `RepaireDesVoleurs::aPortee()`) ;
+  l'objet revient intact (charges, améliorations). Annonce **`objet_repris {nom, objet, x, y}`** ;
+- **tout autre objet** est ENTREPOSÉ dans la `salle` (`quetes.drapeaux._repaire_des_voleurs`) ; le héros qui fouille le TRÉSOR de
+  cette salle reprend tout le butin, en plus de sa fouille (décision écrite : le fouilleur ; les héros se le donnent ensuite) —
+  annoncé comme une note, repère `repaire_des_voleurs`. Sans `salle`, il est perdu ;
+- l'annonce `objet_perdu` porte alors `repaire: {case: {x, y}}` ou `repaire: {salle}`, et le fil dit où l'objet est parti ;
 - un voleur tué avant de sortir de vue rend l'objet à son propriétaire, comme avant ;
-- VALIDATION : un objet `{salle, objets?}` (`type_invalide`) ; `salle`, une salle ouverte de la quête (`salle_inconnue`), pas une salle
-  `sans_fouille` (`valeur_invalide`) ; `objets`, une liste non vide (`type_invalide`) de slugs d'objets (`catalogue_inconnu`). Sans la règle (et en RPG), rien ne change : l'objet est perdu.
+- VALIDATION : un objet (`type_invalide`) qui a `salle` ou `objets` (`valeur_invalide`) ; `salle`, une salle ouverte de la quête
+  (`salle_inconnue`), pas une salle `sans_fouille` (`valeur_invalide`) ; `objets`, une liste non vide de `{slug, x, y}` — un slug
+  d'objet (`catalogue_inconnu`), une seule fois (`valeur_invalide`), une case du plateau (`hors_plateau`) hors d'une salle fermée
+  (`dans_salle_fermee`).
 
 ### Le Gardien du réservoir, Vander, la morsure du loup-garou (lot E4, 2026-11-28)
 
