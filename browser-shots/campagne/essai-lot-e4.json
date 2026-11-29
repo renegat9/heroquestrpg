@@ -1,0 +1,873 @@
+{
+ "format": 1,
+ "slug": "essai-lot-e4",
+ "titre": "Essai — lot E4",
+ "auteur": "Campagne d'essai du mode classique",
+ "mention": "Plateau, quêtes et textes inventés pour éprouver le lot E4 (pièges, miroirs, réservoir).",
+ "prerequis_heros": [],
+ "plateau": {
+  "largeur": 41,
+  "hauteur": 11,
+  "salles": [
+   {
+    "id": "vestibule",
+    "x": 1,
+    "y": 5,
+    "l": 4,
+    "h": 4
+   },
+   {
+    "id": "alcove-du-sommeil",
+    "x": 10,
+    "y": 2,
+    "l": 3,
+    "h": 2
+   },
+   {
+    "id": "repaire-du-gremlin",
+    "x": 10,
+    "y": 4,
+    "l": 3,
+    "h": 5
+   },
+   {
+    "id": "roche-1-haut",
+    "x": 0,
+    "y": 0,
+    "l": 13,
+    "h": 2
+   },
+   {
+    "id": "roche-1-nord",
+    "x": 0,
+    "y": 2,
+    "l": 9,
+    "h": 2
+   },
+   {
+    "id": "roche-1-ouest-nord",
+    "x": 0,
+    "y": 4,
+    "l": 2,
+    "h": 1
+   },
+   {
+    "id": "roche-1-mur",
+    "x": 5,
+    "y": 5,
+    "l": 5,
+    "h": 1
+   },
+   {
+    "id": "roche-1-sud",
+    "x": 5,
+    "y": 7,
+    "l": 5,
+    "h": 2
+   },
+   {
+    "id": "roche-1-ouest",
+    "x": 0,
+    "y": 5,
+    "l": 1,
+    "h": 4
+   },
+   {
+    "id": "roche-1-bas",
+    "x": 0,
+    "y": 9,
+    "l": 13,
+    "h": 2
+   },
+   {
+    "id": "separation-1",
+    "x": 13,
+    "y": 0,
+    "l": 1,
+    "h": 11
+   },
+   {
+    "id": "salle-des-miroirs",
+    "x": 15,
+    "y": 6,
+    "l": 4,
+    "h": 4
+   },
+   {
+    "id": "crypte",
+    "x": 15,
+    "y": 1,
+    "l": 4,
+    "h": 3
+   },
+   {
+    "id": "atelier",
+    "x": 22,
+    "y": 5,
+    "l": 4,
+    "h": 4
+   },
+   {
+    "id": "roche-2-col",
+    "x": 14,
+    "y": 0,
+    "l": 1,
+    "h": 11
+   },
+   {
+    "id": "roche-2-haut",
+    "x": 15,
+    "y": 0,
+    "l": 12,
+    "h": 1
+   },
+   {
+    "id": "roche-2-bas",
+    "x": 15,
+    "y": 10,
+    "l": 12,
+    "h": 1
+   },
+   {
+    "id": "roche-2-a",
+    "x": 19,
+    "y": 1,
+    "l": 8,
+    "h": 1
+   },
+   {
+    "id": "roche-2-b",
+    "x": 20,
+    "y": 2,
+    "l": 7,
+    "h": 2
+   },
+   {
+    "id": "roche-2-c",
+    "x": 15,
+    "y": 4,
+    "l": 1,
+    "h": 2
+   },
+   {
+    "id": "roche-2-d",
+    "x": 17,
+    "y": 4,
+    "l": 2,
+    "h": 2
+   },
+   {
+    "id": "roche-2-e",
+    "x": 20,
+    "y": 4,
+    "l": 2,
+    "h": 2
+   },
+   {
+    "id": "roche-2-f",
+    "x": 22,
+    "y": 4,
+    "l": 4,
+    "h": 1
+   },
+   {
+    "id": "roche-2-g",
+    "x": 26,
+    "y": 4,
+    "l": 1,
+    "h": 5
+   },
+   {
+    "id": "roche-2-h",
+    "x": 20,
+    "y": 6,
+    "l": 2,
+    "h": 1
+   },
+   {
+    "id": "roche-2-i",
+    "x": 19,
+    "y": 8,
+    "l": 3,
+    "h": 1
+   },
+   {
+    "id": "roche-2-j",
+    "x": 19,
+    "y": 9,
+    "l": 8,
+    "h": 1
+   },
+   {
+    "id": "separation-2",
+    "x": 27,
+    "y": 0,
+    "l": 1,
+    "h": 11
+   },
+   {
+    "id": "parvis",
+    "x": 29,
+    "y": 1,
+    "l": 3,
+    "h": 3
+   },
+   {
+    "id": "antre-du-trone",
+    "x": 29,
+    "y": 4,
+    "l": 4,
+    "h": 3
+   },
+   {
+    "id": "reservoir",
+    "x": 33,
+    "y": 1,
+    "l": 4,
+    "h": 3
+   },
+   {
+    "id": "bassin",
+    "x": 33,
+    "y": 4,
+    "l": 4,
+    "h": 4
+   },
+   {
+    "id": "roche-3-haut",
+    "x": 28,
+    "y": 0,
+    "l": 13,
+    "h": 1
+   },
+   {
+    "id": "roche-3-col",
+    "x": 28,
+    "y": 1,
+    "l": 1,
+    "h": 10
+   },
+   {
+    "id": "roche-3-c",
+    "x": 32,
+    "y": 1,
+    "l": 1,
+    "h": 1
+   },
+   {
+    "id": "roche-3-d",
+    "x": 32,
+    "y": 3,
+    "l": 1,
+    "h": 1
+   },
+   {
+    "id": "roche-3-e",
+    "x": 29,
+    "y": 7,
+    "l": 4,
+    "h": 1
+   },
+   {
+    "id": "roche-3-f",
+    "x": 29,
+    "y": 8,
+    "l": 8,
+    "h": 3
+   },
+   {
+    "id": "roche-3-g",
+    "x": 37,
+    "y": 1,
+    "l": 4,
+    "h": 10
+   }
+  ]
+ },
+ "quetes": [
+  {
+   "slug": "essai-e4-pieges-et-voleur",
+   "titre": "Pièges et voleur",
+   "ouverture": "L'escalier descend dans une cave gelée. Fouillez le trésor de la première salle : la clé de la sortie, à l'est, s'y trouve. Le couloir du centre est piégé. Un Gremlin des glaces rôde dans la salle de l'est et vole ce qu'il peut.",
+   "monstre_errant": null,
+   "salles_ouvertes": [
+    "vestibule",
+    "alcove-du-sommeil",
+    "repaire-du-gremlin"
+   ],
+   "portes": [
+    {
+     "x": 3,
+     "y": 5,
+     "cote": "n",
+     "type": "normale"
+    },
+    {
+     "x": 4,
+     "y": 6,
+     "cote": "e",
+     "type": "normale"
+    },
+    {
+     "x": 10,
+     "y": 6,
+     "cote": "o",
+     "type": "normale"
+    },
+    {
+     "x": 10,
+     "y": 2,
+     "cote": "o",
+     "type": "normale"
+    },
+    {
+     "x": 11,
+     "y": 3,
+     "cote": "s",
+     "type": "secrete"
+    }
+   ],
+   "blocs": [],
+   "mobilier": [
+    {
+     "slug": "table-du-sorcier",
+     "x": 2,
+     "y": 7,
+     "rotation": 0
+    },
+    {
+     "slug": "coffre",
+     "x": 12,
+     "y": 2,
+     "rotation": 0
+    }
+   ],
+   "monstres": [
+    {
+     "slug": "gremlin-des-glaces",
+     "x": 11,
+     "y": 7
+    }
+   ],
+   "pieges": [
+    {
+     "slug": "stalactite",
+     "x": 6,
+     "y": 6
+    },
+    {
+     "slug": "hache-balanciere",
+     "x": 7,
+     "y": 6
+    },
+    {
+     "slug": "chausse-trappes-cachees",
+     "x": 8,
+     "y": 6
+    }
+   ],
+   "terrain": [],
+   "depart": {
+    "x": 1,
+    "y": 5
+   },
+   "sortie": {
+    "type": "porte",
+    "x": 12,
+    "y": 6,
+    "cote": "e",
+    "verrou": {
+     "type": "cle",
+     "objet": "cle-de-cuivre"
+    }
+   },
+   "recompense": {
+    "or": 40,
+    "partage": "groupe",
+    "objets": [
+     {
+      "slug": "charme-lunaire",
+      "chacun": true
+     }
+    ]
+   },
+   "fin": {
+    "type": "sortir",
+    "libelle": "Ouvrir la porte de l'est avec la clé de cuivre, puis sortir."
+   },
+   "coffres_pieges": [
+    {
+     "salle": "alcove-du-sommeil",
+     "piege": "piege-de-sommeil"
+    }
+   ],
+   "notes": [
+    {
+     "repere": "K",
+     "quand": {
+      "declencheur": "fouille_tresor",
+      "cible": {
+       "salle": "vestibule"
+      }
+     },
+     "alors": [
+      {
+       "effet": "objet",
+       "slug": "cle-de-cuivre"
+      },
+      {
+       "effet": "texte",
+       "texte": "Sous la poussière d'un coffre éventré : une clé de cuivre."
+      }
+     ]
+    },
+    {
+     "repere": "S",
+     "quand": {
+      "declencheur": "piege_declenche",
+      "cible": {
+       "salle": "alcove-du-sommeil"
+      }
+     },
+     "alors": [
+      {
+       "effet": "reveler_porte",
+       "porte": 4
+      },
+      {
+       "effet": "ouvrir_porte",
+       "porte": 4
+      },
+      {
+       "effet": "texte",
+       "texte": "Le mur du sud pivote : un passage s'ouvre vers le repaire."
+      }
+     ]
+    }
+   ],
+   "regles": {
+    "tables_du_sorcier": true,
+    "repaire_des_voleurs": {
+     "salle": "repaire-du-gremlin",
+     "objets": [
+      {
+       "slug": "cle-de-cuivre",
+       "x": 10,
+       "y": 8
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "essai-e4-miroir-de-lune",
+   "titre": "Le miroir de lune",
+   "ouverture": "Le miroir du mur est ne s'ouvre qu'au lunarium, que l'établi fabrique à partir du Charme lunaire. Au nord, la crypte : une momie, et un coffre piégé que le Charme protège. Chaque héros doit traverser le miroir.",
+   "monstre_errant": null,
+   "salles_ouvertes": [
+    "salle-des-miroirs",
+    "crypte",
+    "atelier"
+   ],
+   "portes": [
+    {
+     "x": 16,
+     "y": 6,
+     "cote": "n",
+     "type": "normale"
+    },
+    {
+     "x": 16,
+     "y": 3,
+     "cote": "s",
+     "type": "normale"
+    },
+    {
+     "x": 18,
+     "y": 2,
+     "cote": "e",
+     "type": "normale"
+    },
+    {
+     "x": 22,
+     "y": 7,
+     "cote": "o",
+     "type": "normale"
+    }
+   ],
+   "blocs": [],
+   "mobilier": [
+    {
+     "slug": "coffre",
+     "x": 15,
+     "y": 1,
+     "rotation": 0
+    },
+    {
+     "slug": "etabli-dalchimiste",
+     "x": 23,
+     "y": 5,
+     "rotation": 0
+    }
+   ],
+   "monstres": [
+    {
+     "slug": "momie",
+     "x": 17,
+     "y": 1
+    }
+   ],
+   "pieges": [],
+   "terrain": [],
+   "depart": {
+    "type": "salle",
+    "x": 16,
+    "y": 7
+   },
+   "sortie": null,
+   "recompense": {
+    "or": 60,
+    "partage": "groupe"
+   },
+   "fin": {
+    "type": "passages",
+    "passage": 0,
+    "libelle": "Passer le miroir : chaque héros debout doit l'avoir franchi."
+   },
+   "coffres_pieges": [
+    {
+     "salle": "crypte",
+     "degats": 2,
+     "sauf_porte": "charme-lunaire",
+     "introuvable": true,
+     "indesarmable": true
+    }
+   ],
+   "notes": [
+    {
+     "repere": "M",
+     "quand": {
+      "declencheur": "entree",
+      "cible": {
+       "salle": "crypte"
+      },
+      "si_porte": "charme-lunaire"
+     },
+     "alors": [
+      {
+       "effet": "tomber",
+       "monstres": [
+        0
+       ]
+      },
+      {
+       "effet": "texte",
+       "texte": "La momie tombe en poussière devant le Charme lunaire."
+      }
+     ]
+    }
+   ],
+   "gestes": [
+    {
+     "libelle": "Transformer le Charme en lunarium",
+     "salle": "atelier",
+     "pres_du_meuble": 1,
+     "si_porte": "charme-lunaire",
+     "par_heros": true,
+     "alors": [
+      {
+       "effet": "remplacer_objet",
+       "slug": "charme-lunaire",
+       "par": "lunarium",
+       "du_heros": true
+      }
+     ]
+    }
+   ],
+   "regles": {
+    "passages": [
+     {
+      "a": {
+       "x": 18,
+       "y": 7
+      },
+      "b": {
+       "x": 19,
+       "y": 7
+      },
+      "miroir": true,
+      "si_porte": "lunarium",
+      "sens_unique": true
+     }
+    ]
+   }
+  },
+  {
+   "slug": "essai-e4-reservoir",
+   "titre": "Le réservoir",
+   "ouverture": "Le réservoir est gardé par deux Gardiens : ils se réveillent dès qu'on y entre. Abattez-les, puis sortez par la porte de l'est. La porte de l'est du parvis est piégée ; le trône de la salle du sud cache un passage. Un loup-garou rôde.",
+   "monstre_errant": "loup-garou",
+   "salles_ouvertes": [
+    "parvis",
+    "antre-du-trone",
+    "reservoir",
+    "bassin"
+   ],
+   "portes": [
+    {
+     "x": 31,
+     "y": 2,
+     "cote": "e",
+     "type": "normale"
+    },
+    {
+     "x": 33,
+     "y": 2,
+     "cote": "o",
+     "type": "normale"
+    },
+    {
+     "x": 30,
+     "y": 3,
+     "cote": "s",
+     "type": "normale"
+    },
+    {
+     "x": 32,
+     "y": 5,
+     "cote": "e",
+     "type": "secrete"
+    }
+   ],
+   "blocs": [],
+   "mobilier": [
+    {
+     "slug": "trone",
+     "x": 31,
+     "y": 5,
+     "rotation": 0
+    }
+   ],
+   "monstres": [
+    {
+     "slug": "gardien-du-reservoir",
+     "x": 34,
+     "y": 1,
+     "inactif": true
+    },
+    {
+     "slug": "gardien-du-reservoir",
+     "x": 36,
+     "y": 3,
+     "inactif": true
+    },
+    {
+     "slug": "gobelin",
+     "x": 34,
+     "y": 3
+    }
+   ],
+   "pieges": [
+    {
+     "slug": "piege-de-porte",
+     "x": 32,
+     "y": 2
+    }
+   ],
+   "terrain": [
+    {
+     "slug": "mare",
+     "x": 35,
+     "y": 2
+    }
+   ],
+   "depart": {
+    "x": 29,
+    "y": 1
+   },
+   "sortie": {
+    "type": "porte",
+    "x": 36,
+    "y": 6,
+    "cote": "e"
+   },
+   "captif": {
+    "mercenaire": "vander",
+    "x": 35,
+    "y": 5
+   },
+   "recompense": {
+    "or": 80,
+    "partage": "groupe",
+    "objets": [
+     {
+      "slug": "cotte-de-mailles-elfique"
+     }
+    ]
+   },
+   "fin": {
+    "type": "vaincre",
+    "cibles": [
+     0,
+     1
+    ],
+    "libelle": "Abattre les deux Gardiens du réservoir, puis sortir par la porte de l'est."
+   },
+   "notes": [
+    {
+     "repere": "E",
+     "quand": {
+      "declencheur": "entree",
+      "cible": {
+       "salle": "reservoir"
+      }
+     },
+     "alors": [
+      {
+       "effet": "eveiller",
+       "monstres": [
+        0,
+        1
+       ]
+      },
+      {
+       "effet": "texte",
+       "texte": "Les Gardiens du réservoir se lèvent."
+      }
+     ]
+    },
+    {
+     "repere": "M",
+     "quand": {
+      "declencheur": "morts",
+      "cible": {
+       "monstres": [
+        0,
+        1
+       ]
+      }
+     },
+     "alors": [
+      {
+       "effet": "drapeau",
+       "nom": "gardiens_abattus"
+      },
+      {
+       "effet": "texte",
+       "texte": "Le réservoir se tait. La source est libre."
+      }
+     ]
+    },
+    {
+     "repere": "F",
+     "quand": {
+      "declencheur": "fouille_zone",
+      "cible": {
+       "salle": "antre-du-trone"
+      }
+     },
+     "alors": [
+      {
+       "effet": "glisser_meuble",
+       "mobilier": 0,
+       "direction": "o"
+      },
+      {
+       "effet": "reveler_porte",
+       "porte": 3
+      },
+      {
+       "effet": "texte",
+       "texte": "Le trône glisse d'une case : une porte apparaît derrière lui."
+      }
+     ]
+    },
+    {
+     "repere": "P",
+     "quand": {
+      "declencheur": "piege_declenche",
+      "cible": {
+       "case": {
+        "x": 32,
+        "y": 2
+       }
+      }
+     },
+     "alors": [
+      {
+       "effet": "ouvrir_porte",
+       "porte": 1
+      },
+      {
+       "effet": "jouer_tour",
+       "monstres": [
+        2
+       ]
+      },
+      {
+       "effet": "texte",
+       "texte": "La porte cède : le gobelin bondit avant vous."
+      }
+     ]
+    }
+   ],
+   "gestes": [
+    {
+     "libelle": "Boire à la source",
+     "salle": "reservoir",
+     "par_heros": true,
+     "pres_de_la_mare": true,
+     "si_drapeau": "gardiens_abattus",
+     "alors": [
+      {
+       "effet": "jet",
+       "des": 1,
+       "issues": [
+        {
+         "de": 1,
+         "a": 4,
+         "alors": [
+          {
+           "effet": "soigner",
+           "body": "tout"
+          }
+         ]
+        },
+        {
+         "de": 5,
+         "a": 5,
+         "alors": [
+          {
+           "effet": "maximum",
+           "cle": "source",
+           "mind": 1
+          }
+         ]
+        },
+        {
+         "de": 6,
+         "a": 6,
+         "alors": [
+          {
+           "effet": "maximum",
+           "cle": "source",
+           "body": 1
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "regles": {
+    "salles_fusionnees": [
+     [
+      "reservoir",
+      "bassin"
+     ]
+    ]
+   }
+  }
+ ]
+}

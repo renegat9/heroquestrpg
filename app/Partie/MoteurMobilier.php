@@ -81,8 +81,7 @@ final class MoteurMobilier
      */
     public function raisonGlissade(Quete $quete, int $index, string $direction): ?string
     {
-        $grille = (array) ($quete->carte?->grille ?? []);
-        $entree = $grille['mobilier'][$index] ?? null;
+        $entree = ((array) ($quete->carte?->grille ?? []))['mobilier'][$index] ?? null;
 
         if (! isset(self::DIRECTIONS_GLISSEMENT[$direction])) {
             return 'direction_invalide';
@@ -95,6 +94,40 @@ final class MoteurMobilier
         }
 
         [$dx, $dy] = self::DIRECTIONS_GLISSEMENT[$direction];
+
+        return $this->raisonArrivee($quete, $index, (int) $entree['x'] + $dx, (int) $entree['y'] + $dy);
+    }
+
+    /**
+     * LE DÉPLACEMENT SUR UNE CASE CHOISIE (lot E4 suite, *First Light* q. 7) — la même lecture que la glissade, pour le coin de
+     * destination donné : `null` si le meuble peut y aller (ou n'a plus rien à porter), sinon le code de la raison. Une case
+     * égale à la case actuelle n'est pas un déplacement : `meme_case`.
+     */
+    public function raisonDeplacement(Quete $quete, int $index, int $x, int $y): ?string
+    {
+        $entree = ((array) ($quete->carte?->grille ?? []))['mobilier'][$index] ?? null;
+
+        if (! is_array($entree)) {
+            return 'introuvable';
+        }
+        if (self::estDetruite($entree)) {
+            return null;
+        }
+        if ((int) $entree['x'] === $x && (int) $entree['y'] === $y) {
+            return 'meme_case';
+        }
+
+        return $this->raisonArrivee($quete, $index, $x, $y);
+    }
+
+    /**
+     * La lecture commune de la case d'arrivée d'une pièce (glissade ou déplacement), emprise `l × h` au coin `(x, y)` : même
+     * compartiment, sol, libre (figures, meubles, pièges, terrain, accès, roche), jamais un terrain qui interdit l'arrêt.
+     */
+    private function raisonArrivee(Quete $quete, int $index, int $x, int $y): ?string
+    {
+        $grille = (array) ($quete->carte?->grille ?? []);
+        $entree = $grille['mobilier'][$index];
         $l = (int) $entree['l'];
         $h = (int) $entree['h'];
         $propres = [];
@@ -105,7 +138,7 @@ final class MoteurMobilier
         $cases = (array) ($grille['cases'] ?? []);
         $salles = (array) ($grille['salles'] ?? []);
         $salleDeLaPiece = $entree['salle'] ?? null;
-        $arrivee = Grille::cellulesEmprise((int) $entree['x'] + $dx, (int) $entree['y'] + $dy, $l, $h);
+        $arrivee = Grille::cellulesEmprise($x, $y, $l, $h);
 
         // Les escaliers et les portes d'accès (entrée, sortie, passage) restent libres : un meuble ne se pose pas sur le chemin
         // par lequel les héros entrent ou sortent de la quête.
@@ -175,9 +208,7 @@ final class MoteurMobilier
      */
     public function glisser(Quete $quete, int $index, string $direction): array
     {
-        $carte = $quete->carte;
-        $grille = (array) ($carte?->grille ?? []);
-        $entree = $grille['mobilier'][$index] ?? null;
+        $entree = ((array) ($quete->carte?->grille ?? []))['mobilier'][$index] ?? null;
         $nom = is_array($entree) ? Mobilier::find((int) $entree['mobilier_id'])?->nom : null;
 
         $raison = $this->raisonGlissade($quete, $index, $direction);
@@ -185,12 +216,36 @@ final class MoteurMobilier
             return ['glisse' => false, 'raison' => $raison ?? 'detruit', 'nom' => $nom];
         }
 
+        // Une glissade EST un déplacement d'une case : un seul point d'écriture, `deplacer()`.
         [$dx, $dy] = self::DIRECTIONS_GLISSEMENT[$direction];
-        $de = ['x' => (int) $entree['x'], 'y' => (int) $entree['y']];
-        $vers = ['x' => $de['x'] + $dx, 'y' => $de['y'] + $dy];
 
-        $grille['mobilier'][$index]['x'] = $vers['x'];
-        $grille['mobilier'][$index]['y'] = $vers['y'];
+        return $this->deplacer($quete, $index, (int) $entree['x'] + $dx, (int) $entree['y'] + $dy);
+    }
+
+    /**
+     * POINT D'ÉCRITURE UNIQUE d'une case de meuble posé : `glisser()` (une case, dans une direction) et `deplacer()` (une case
+     * choisie, lot E4 suite — `deplacer_meuble`) y passent. Le même contrôle que `raisonDeplacement()` ; une pièce qui ne peut pas
+     * aller là n'est PAS déplacée. `glisse: true` quand la pièce a changé de case — le nom du champ est celui de la glissade.
+     *
+     * @return array{glisse: bool, raison: ?string, nom: ?string, de?: array{x: int, y: int}, vers?: array{x: int, y: int}}
+     */
+    public function deplacer(Quete $quete, int $index, int $x, int $y): array
+    {
+        $carte = $quete->carte;
+        $grille = (array) ($carte?->grille ?? []);
+        $entree = $grille['mobilier'][$index] ?? null;
+        $nom = is_array($entree) ? Mobilier::find((int) $entree['mobilier_id'])?->nom : null;
+
+        $raison = $this->raisonDeplacement($quete, $index, $x, $y);
+        if ($raison !== null || ! is_array($entree) || self::estDetruite($entree)) {
+            return ['glisse' => false, 'raison' => $raison ?? 'detruit', 'nom' => $nom];
+        }
+
+        $de = ['x' => (int) $entree['x'], 'y' => (int) $entree['y']];
+        $vers = ['x' => $x, 'y' => $y];
+
+        $grille['mobilier'][$index]['x'] = $x;
+        $grille['mobilier'][$index]['y'] = $y;
         $carte->update(['grille' => $grille]);
 
         return ['glisse' => true, 'raison' => null, 'nom' => $nom, 'de' => $de, 'vers' => $vers];

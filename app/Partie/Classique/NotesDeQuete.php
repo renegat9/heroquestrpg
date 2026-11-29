@@ -79,9 +79,11 @@ final class NotesDeQuete
                 continue;
             }
 
-            $uneFois = (bool) ($note['une_fois'] ?? true);
+            // PAR HÉROS (lot E4 suite) : une note `par_heros` ne se marque jamais pour la quête, seulement pour le héros qui l'a jouée.
+            $parHeros = ! empty($note['par_heros']);
+            $uneFois = ! $parHeros && (bool) ($note['une_fois'] ?? true);
 
-            if ($uneFois && in_array($index, (array) $quete->relire('notes_jouees')->notes_jouees, true)) {
+            if ($this->dejaJouee($quete, $index, (array) $note, $heros)) {
                 continue;
             }
 
@@ -100,6 +102,9 @@ final class NotesDeQuete
 
             if ($uneFois) {
                 $quete->update(['notes_jouees' => [...(array) $quete->relire('notes_jouees')->notes_jouees, $index]]);
+            }
+            if ($parHeros) {
+                $this->marquerPourHeros($quete, $index, $heros);
             }
 
             $jouees[] = $this->jouer($quete, (array) $note, $declencheur, $heros);
@@ -126,7 +131,7 @@ final class NotesDeQuete
                 continue;
             }
 
-            if (($note['une_fois'] ?? true) && in_array($index, (array) $quete->notes_jouees, true)) {
+            if ($this->dejaJouee($quete, (int) $index, (array) $note, $heros)) {
                 continue;
             }
 
@@ -136,6 +141,38 @@ final class NotesDeQuete
         }
 
         return false;
+    }
+
+    /**
+     * La note est-elle DÉJÀ jouée ? Pour la quête (`une_fois`, `quetes.notes_jouees`), ou pour CE héros (`par_heros`, lot E4
+     * suite : `quetes.drapeaux._notes_par_heros[rang]`). Une note « par héros » sans héros qui déclenche ne se joue pas.
+     *
+     * @param  array<string, mixed>  $note
+     */
+    private function dejaJouee(Quete $quete, int $index, array $note, ?Personnage $heros): bool
+    {
+        if (! empty($note['par_heros'])) {
+            return $heros === null || in_array((int) $heros->id, $this->herosDeLaNote($quete, $index), true);
+        }
+
+        return (bool) ($note['une_fois'] ?? true) && in_array($index, (array) $quete->relire('notes_jouees')->notes_jouees, true);
+    }
+
+    /** Les héros qui ont déjà joué la note `$index` (`par_heros`), lus en base. @return list<int> */
+    private function herosDeLaNote(Quete $quete, int $index): array
+    {
+        return array_map('intval', (array) data_get($quete->relire('drapeaux')->drapeaux, '_notes_par_heros.'.$index, []));
+    }
+
+    /** Note le héros comme servi par la note `$index` : le souvenir dure la quête, en base (`quetes.drapeaux`). */
+    private function marquerPourHeros(Quete $quete, int $index, ?Personnage $heros): void
+    {
+        if ($heros === null || in_array((int) $heros->id, $this->herosDeLaNote($quete, $index), true)) {
+            return;
+        }
+        $drapeaux = (array) $quete->relire('drapeaux')->drapeaux;
+        $drapeaux['_notes_par_heros'][$index] = [...$this->herosDeLaNote($quete, $index), (int) $heros->id];
+        $quete->update(['drapeaux' => $drapeaux]);
     }
 
     /**
@@ -168,6 +205,13 @@ final class NotesDeQuete
         // full turn ») : `si_sans_monstre: id de salle` — aucune figure active n'y est.
         $sansMonstre = data_get($note, 'quand.si_sans_monstre');
         if (is_string($sansMonstre) && ! $this->salleSansMonstre($quete, $sansMonstre)) {
+            return false;
+        }
+
+        // ESCORTE (lot E4 suite, *Mage of the Mirror* F7539 p. 12 : « If the prospector is with the heroes… ») : `si_escorte` —
+        // le captif escorté de ce slug est PORTÉ par un héros du groupe, où qu'il soit.
+        $escorte = data_get($note, 'quand.si_escorte');
+        if ($escorte !== null && ! app(Escorte::class)->porte($quete, (string) $escorte)) {
             return false;
         }
 
@@ -521,6 +565,35 @@ final class NotesDeQuete
     }
 
     /**
+     * Lot E4 suite (*First Light* q. 7 : « move the chair to an unoccupied square in the room ») — le meuble posé est porté sur la
+     * case que l'auteur a choisie. `MoteurMobilier::deplacer()` est le seul point d'écriture ; une case prise entre-temps ne
+     * laisse rien bouger (la note reste armée, `glissadeBloquee()`).
+     */
+    private function effetDeplacerMeuble(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $index = (int) ($effet['mobilier'] ?? -1);
+
+        return ['mobilier' => $index, ...app(MoteurMobilier::class)->deplacer($quete, $index, (int) ($effet['x'] ?? 0), (int) ($effet['y'] ?? 0))];
+    }
+
+    /**
+     * Lot E4 suite (*Dread Moon* q. 7 D : « the statue here casts the Dread spell Fear on them ») — le Dread lance un sort de
+     * CONTRÔLE à rupture par Mind sur le héros qui déclenche, par l'ordre d'un piège (`MoteurDread::lancerSortDePiege()`), lancé
+     * par la statue. Sans héros, ou sans le sort au catalogue, rien n'est lancé — et le résultat le dit.
+     */
+    private function effetLancerSortSurHeros(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $sort = $this->catalogue->index('sorts_dread')[(string) ($effet['sort'] ?? '')] ?? null;
+        $etat = $heros === null ? null : $quete->etatsPersonnages()->where('personnage_id', $heros->id)->first();
+
+        if ($sort === null || $etat === null) {
+            return ['sort' => $sort?->nom, 'type' => 'sort_dread', 'resultats' => []];
+        }
+
+        return app(\App\Partie\MoteurDread::class)->lancerSortDePiege($quete, (string) $sort->nom, $etat, 'la statue', 'La statue');
+    }
+
+    /**
      * Lot E4 — la première glissade de la note que sa case d'arrivée empêche : `{mobilier, nom, raison}`, ou `null`. Lue
      * avant toute consommation : c'est ce qui laisse la note armée (voir `signaler()`).
      *
@@ -530,18 +603,23 @@ final class NotesDeQuete
     private function glissadeBloquee(Quete $quete, array $note): ?array
     {
         foreach ((array) ($note['alors'] ?? []) as $effet) {
-            if (! is_array($effet) || ($effet['effet'] ?? null) !== MotsClesQuete::GLISSER_MEUBLE) {
+            if (! is_array($effet)) {
                 continue;
             }
 
+            // Lot E4 suite : le meuble porté sur une case choisie suit la même règle que la glissade (`deplacer_meuble`).
             $index = (int) ($effet['mobilier'] ?? -1);
-            $raison = app(MoteurMobilier::class)->raisonGlissade($quete, $index, (string) ($effet['direction'] ?? ''));
+            $raison = match ($effet['effet'] ?? null) {
+                MotsClesQuete::GLISSER_MEUBLE => app(MoteurMobilier::class)->raisonGlissade($quete, $index, (string) ($effet['direction'] ?? '')),
+                MotsClesQuete::DEPLACER_MEUBLE => app(MoteurMobilier::class)->raisonDeplacement($quete, $index, (int) ($effet['x'] ?? 0), (int) ($effet['y'] ?? 0)),
+                default => null,
+            };
 
             if ($raison !== null) {
                 $entree = (array) data_get($quete->carte?->grille, "mobilier.{$index}", []);
                 $nom = isset($entree['mobilier_id']) ? \App\Models\Mobilier::find((int) $entree['mobilier_id'])?->nom : null;
 
-                return ['mobilier' => $index, 'nom' => $nom, 'raison' => $raison];
+                return ['mobilier' => $index, 'nom' => $nom, 'raison' => $raison, 'effet' => (string) $effet['effet']];
             }
         }
 
@@ -563,7 +641,7 @@ final class NotesDeQuete
             'repere' => (string) ($note['repere'] ?? ''),
             'declencheur' => $declencheur,
             'personnage' => $heros?->nom,
-            'effets' => [['effet' => MotsClesQuete::GLISSER_MEUBLE, 'mobilier' => $bloque['mobilier'], 'nom' => $bloque['nom'],
+            'effets' => [['effet' => $bloque['effet'] ?? MotsClesQuete::GLISSER_MEUBLE, 'mobilier' => $bloque['mobilier'], 'nom' => $bloque['nom'],
                 'glisse' => false, 'raison' => $bloque['raison']]],
         ];
 

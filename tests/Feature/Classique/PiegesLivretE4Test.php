@@ -281,6 +281,22 @@ it('René, 2026-11-29 : le Sommeil endort les DEUX héros les plus PROCHES du co
         ->and($partie['quete']->fresh()->etatsPersonnages()->where('personnage_id', $partie['heros']->id)->value('a_joue'))->toBeTrue();
 });
 
+it('partie d\'essai E4 : l\'endormi du coffre tente son réveil au début de CHAQUE tour (Esprit, un 6) — il ne dort pas pour toujours', function () {
+    $partie = e4PartieSommeil($this, [[4, 4], [2, 5], [5, 3]]);
+    e4Choix($this, $partie, 'fouiller_tresor')->assertSuccessful();
+
+    $endormi = $partie['heros']->fresh();
+    $source = $endormi->conditions()->where('nom', 'Endormi')->first()?->pivot->source;
+    expect($source)->toBe('sort_dread:Sommeil')
+        ->and(app(\App\Partie\MoteurSorts::class)->conditionsARompre($endormi))->toContain('Endormi');
+
+    // Un 6 au jet de rupture : réveillé.
+    app()->instance(LanceurDes::class, new LanceurDeterministe(array_fill(0, 20, 6)));
+    $jet = app(\App\Partie\MoteurSorts::class)->tenterRuptureHeros($endormi, 'Endormi');
+    expect($jet['rompu'])->toBeTrue()
+        ->and(app(MoteurDread::class)->herosSousCondition($endormi->fresh(), 'Endormi'))->toBeFalse();
+});
+
 it('René, 2026-11-29 : à égalité de distance, le hasard tranche — les dés du lanceur désignent qui reste éveillé', function (array $des, int $eveille) {
     // Les trois héros au contact du coffre (distance 1) : trois dés par héros, dans l'ordre des héros, font l'ordre de tirage.
     $partie = e4PartieSommeil($this, [[4, 4], [3, 3], [5, 3]]);
@@ -353,6 +369,12 @@ it('René, 2026-11-29 : la Stalactite blesse sans arrêter la marche ni finir le
         ->and((int) $partie['heros']->fresh()->pv_body)->toBe(29)
         ->and((bool) $etat->a_joue)->toBeFalse()
         ->and(e4EtatPiege($partie['quete'], 3, 4))->not->toBe('cache');
+
+    // Partie d'essai E4 : le journal ne dit le coup qu'UNE fois (le déplacement porte le même payload que l'annonce du piège).
+    $evenements = Evenement::where('groupe_id', $partie['groupe']->id)->orderBy('id')->get()
+        ->map(fn (Evenement $e) => [(array) $e->payload, 'Albrecht'])->all();
+    $textes = array_column((new \App\Partie\JournalCombat)->depuisEvenements($evenements), 'texte');
+    expect(count(array_filter($textes, fn ($t) => str_contains($t, 'encaisse −1 PV'))))->toBe(1);
 });
 
 it('une Fosse du jeu de base, elle, arrête la marche sur sa case (« their turn immediately ends »)', function () {
@@ -367,6 +389,16 @@ it('René, 2026-11-29 : la Hache balancière frappe au passage et la marche cont
     e4Deplacer($this, $partie, 4, 4, 1)->assertSuccessful();
     expect(e4Case($partie['quete'], $partie['heros']))->toBe([4, 4])
         ->and((int) $partie['heros']->fresh()->pv_body)->toBe(28);
+});
+
+it('partie d\'essai E4 : en classique, pas de fouille de MEUBLE — le coffre se fouille par le trésor de la salle (et son piège part)', function () {
+    $partie = e4Partie($this, e4Campagne(['mobilier' => [['slug' => 'coffre', 'x' => 5, 'y' => 4, 'rotation' => 0]]]), []);
+    $partie['quete']->etatsPersonnages()->where('personnage_id', $partie['heros']->id)->update(['position_x' => 4, 'position_y' => 4]);
+
+    Cache::forget(GenererMenu::cleDuHeros($partie['groupe'], $partie['heros']));
+    $ids = collect($this->getJson("/api/groupes/{$partie['code']}/menu")->assertOk()->json('menu.options'))->pluck('id');
+    expect($ids->filter(fn ($id) => str_starts_with((string) $id, 'fouiller_mobilier_'))->values()->all())->toBe([])
+        ->and($ids)->toContain('fouiller_tresor');
 });
 
 // ---------------------------------------------------------------- 5. Les chausse-trappes cachées, jouées
@@ -384,6 +416,17 @@ it('un héros qui marche sur une chausse-trappe cachée : un dé de combat SANS 
         ->and($annonce?->payload['arret'] ?? null)->toBeTrue()
         ->and((int) $partie['heros']->fresh()->pv_body)->toBe(30)
         ->and(collect((array) $partie['quete']->fresh()->carte->grille['chausse_trappes'])->where('cachee', true)->count())->toBe(1);
+});
+
+it('partie d\'essai E4 : une chausse-trappe qui arrête le héros finit son MOUVEMENT — il garde son action, plus ses points', function () {
+    $partie = e4Partie($this, e4Campagne(['pieges' => [['slug' => 'chausse-trappes-cachees', 'x' => 3, 'y' => 4]]]), []);
+    // Des 6 partout sauf le dé de combat : 12 points, et la chausse-trappe ne laisse pas passer (pas de bouclier blanc sur 6).
+    e4Deplacer($this, $partie, 5, 4, 6)->assertSuccessful();
+    $etat = $partie['quete']->fresh()->etatsPersonnages()->where('personnage_id', $partie['heros']->id)->firstOrFail();
+    expect(e4Case($partie['quete'], $partie['heros']))->toBe([3, 4])
+        ->and((int) $etat->deplacement_restant)->toBe(0)
+        ->and((bool) $etat->a_agi)->toBeFalse()
+        ->and((bool) $etat->a_joue)->toBeFalse();
 });
 
 it('un bouclier blanc sur la chausse-trappe cachée laisse le pas CONTINUER, et la tuile cachée reste cachée après le pas', function () {

@@ -7616,10 +7616,10 @@ D'ALCHIMISTE (`etabli-dalchimiste`) — même dessin que la légende du livret d
 la « chair » de la quête 8 (p. 21, salle F) est le TRÔNE 1×1 (`trone`), posé à côté d'un établi. Le texte d'une note nomme une
 pièce autrement que la légende : c'est la légende qui dit quel meuble poser.
 
-**Écartés, nommés** (le retrait est un choix écrit) : *First Light* q. 7 (« move the chair to an unoccupied square in the
-room », livret de quêtes p. 25) — le livret ne dit pas où, et ne révèle rien : la case serait un choix de l'auteur, pas une
-règle ; *Wizards of Morcar* q. 10 D (« slide the tomb upwards », p. 33) — la révélation est une SORTIE (l'escalier de Ragnar),
-sans distance écrite, pas une porte ni un passage ; à reprendre avec `sortie.cachee_jusqua`. Trouvé en plus, même effet : le livret de base F2847 q. 5 E (« the throne slides sideways, revealing a secret door »,
+**Ex-écartés, LIVRÉS au lot E4 suite (2026-11-29, section « Les miroirs que franchissent les figures… »)** : *First Light* q. 7
+(« move the chair to an unoccupied square in the room », livret de quêtes p. 25) — `deplacer_meuble`, sur la tentative de fouille ;
+*Wizards of Morcar* q. 7-8 D (« slide the tomb upwards », p. 33 : le texte dit « QUESTS 7 & 8 », non « q. 10 ») — la tombe glisse
+d'une case vers le nord et la sortie est `sortie.cachee_jusqua`. Trouvé en plus, même effet : le livret de base F2847 q. 5 E (« the throne slides sideways, revealing a secret door »,
 déclenché par la fouille du trésor qui donne la clé de Melar). Le mécanisme le permet. Le sens se lit sur la carte imprimée
 (page 13) : le trône de la salle E est collé à l'icône de passage secret, à l'EST ; il se dégage donc vers l'OUEST — lecture
 de la carte, à confirmer par l'orchestrateur avant toute saisie. Le livret de production `le-labyrinthe-de-melar`
@@ -7663,9 +7663,9 @@ q. 10 ; *Mage of the Mirror* (F7539) p. 4 (« Lunarium Flask »), q. 9 B. Tout e
     du miroir (`cases`), avec `si_porte: lunarium`, pose le drapeau ; le passage `si_drapeau` sans `si_porte` est alors ouvert à tous.
   - Décisions écrites : un miroir coûte UN pas, comme le passage secret (DM q. 7 G : « That hero can continue to move if they have
     movement left ») ; le lunarium n'est PAS consommé (le livret dit « coat themselves », il ne dit pas qu'il se perd).
-  - ÉCARTÉ, nommé : les monstres qui traversent le miroir après coup (DM q. 7 G, « the Specters become able to move freely »).
-    Aucune couture de déplacement de figure sur un passage : `Portails::voyageDuMonstre()` ne lit que les portails. À faire quand un
-    livret le demandera. Écartés aussi : Mage of the Mirror q. 9 → 10 (le miroir qui mène à une AUTRE quête) — pas de passage inter-quête.
+  - LIVRÉ au lot E4 suite (2026-11-29, section « Les miroirs que franchissent les figures… ») : les figures qui traversent le
+    miroir après un héros (DM q. 7 G), par `Portails::voyageDuMonstre()`. Écarté toujours : Mage of the Mirror q. 9 → 10 (le miroir
+    qui mène à une AUTRE quête) — pas de passage inter-quête.
 - **Le porteur** — `PorteurObjet::porte($heros, $slug)` (sac ou main) est le point de passage unique :
   - `quand.sauf_porte: slug` (négation de `si_porte`, DM q. 7 C) : la note ne joue que si le héros qui déclenche NE porte PAS
     l'objet. Sans héros qui déclenche, ni `si_porte` ni `sauf_porte` ne tiennent. Le même objet en `si_porte` et `sauf_porte` : refus
@@ -7718,6 +7718,23 @@ q. 10 ; *Mage of the Mirror* (F7539) p. 4 (« Lunarium Flask »), q. 9 B. Tout e
 - **Isolement** : chaque clé est lue sous `Quete::estConstruite()` ; une quête RPG ou d'arène n'a pas de document construit. Le
   lunarium est `hors_marche` et `unique` : il n'entre dans aucune table de butin. Preuves : `ExtensionsLotE4Test` (en jeu, refus
   nommés), `IsolementLotE4Test`, `ConstructeurCouvreLaValidationTest`.
+
+### Ce que la partie d'essai du lot E4 a corrigé (2026-11-29, mode classique)
+
+Deux agents ont joué `essai-lot-e4` (campagne inventée, `browser-shots/campagne/`) ; chaque défaut ci-dessous a figé ou faussé
+la partie :
+- **Le Sommeil d'un coffre ne se levait jamais** : la condition était posée avec la source `piege:<nom>`, que le jet de rupture du
+  début de tour (`MoteurSorts::conditionsARompre()`) ignore. Source désormais `sort_dread:<sort>`, comme pour un monstre : l'endormi
+  lance ses dés d'Esprit à chaque tour, un 6 le réveille (`MoteurDread::controlerHerosDePiege()`).
+- **Chausse-trappes** (« they must end their movement », Dread Moon p. 2-3) : un héros arrêté perd le RESTE de ses points de
+  mouvement (`deplacement_restant` 0) ; son action reste. Mode classique ; le RPG garde ses points (signalé à René).
+- **Une sortie à clé reste ouverte** une fois que son porteur l'a franchie (`ResolveurTour`, sortie en personne →
+  `VerrouDeSortie::deverrouiller()`) : le porteur qui sortait enfermait ses compagnons.
+- **Pas de fouille de MEUBLE en classique** (`fouiller_mobilier_*` ni offert ni accepté, 422) : le livret fouille le trésor de la
+  SALLE, et une note dit ce que contient le coffre. La fouille de meuble du RPG y ajoutait de l'or non sourcé et contournait
+  `coffres_pieges`.
+- **Le journal disait deux fois** chaque coup d'une Stalactite ou d'une Hache : `marche_continue` est posé sur le payload AVANT le
+  journal, pour que le déplacement qui porte le même payload le fasse dédoublonner (`JournalCombat::depuisEvenements()`).
 
 ### Le coffre d'artefact ne rend pas une carte de trésor (2026-11-29, RPG et arène)
 
@@ -7774,8 +7791,8 @@ rien ne change ni pour le RPG ni pour l'arène.
   sacred blessing are reversed » sans dire comment défaire des points rendus). Seul le maximum l'est.
 - **Vander** (`mercenaires`, *Crypt of Perpetual Darkness* G1798 PDF 5, p. 9, quête 2, note X : « Use the stats shown on the Elf
   card for Vander ») : la carte de l'Elfe est reproduite dans *First Light* (G0978 PDF 6, p. 6-7, lue à l'image) : Attack 2 dés
-  (l'épée courte de départ), Defend 2 dés, Body 6, Mind 4, « Movement … 2 Red Dice ». Captif FIGURINE (`mode_captif: figurine`,
-  `captif: {mercenaire: "vander", x, y}`), libéré au contact, il joue juste après son libérateur. Mouvement : capacité
+  (l'épée courte de départ), Defend 2 dés, Body 6, Mind 4, « Movement … 2 Red Dice ». Captif FIGURINE (le mode vient du PROFIL du
+  mercenaire, `mercenaires.mode_captif` — ce n'est pas une clé du document ; on pose `captif: {mercenaire: "vander", x, y}`), libéré au contact, il joue juste après son libérateur. Mouvement : capacité
   `deplacement_deux_des_rouges` (`GroupeMercenaire::DEPLACEMENT_DEUX_DES_ROUGES`) — la SOMME de deux dés rouges, tirée une fois par
   round et gardée dans `deplacement_tire` (`GroupeMercenaire::vitesse()`, point de passage de tous les menus d'allié). Les sorts de
   l'Elfe ne sont pas les siens : « use the stats » ne donne que le bloc de combat. Le « allié qui marche à deux dés » du lot est donc la
@@ -7860,6 +7877,113 @@ Aucune forme de payload ne change ; `GET /constructeur/catalogues` publie huit s
 - **Preuves** : `tests/Feature/Classique/ObjetsLivretE4Test.php` — chaque geste, la récompense, la potion et l'huile passent par le
   menu et le choix (`POST /choix`), les notes par la couture réelle (`NotesDeQuete::signaler()`), et l'isolement (étal, coffre RPG).
 
+### Les miroirs que franchissent les figures, la Frayeur par héros, le meuble porté, la tombe, le prospecteur escorté (lot E4 suite, 2026-11-29)
+
+Cinq lignes de livret restées non jouables au lot E4, tranchées au plus près du texte (le livret fait foi, CLAUDE.md). Aucune
+forme de payload existant ne change ; trois annonces s'ajoutent (`miroir_monstre`, `captif_perdu`, et les lignes du fil
+`note_de_quete`). Tout est réservé au mode classique (`Quete::estConstruite()`), RPG et arène compris inchangés.
+
+1. **Les Spectres traversent le miroir** — `regles.passages[k].franchissent_monstres: [slug, …]`, sur un passage `miroir: true`
+   (refus `valeur_invalide` sans `miroir`, `catalogue_inconnu` pour un slug de `monstres` inconnu, liste vide ou non-liste
+   refusée). Source : *Rise of the Dread Moon* F6646 p. 14, quête 7, note G (« If a hero passes through the Mirror Gates, the
+   Specters become able to move freely through the Mirror Gates. »). **Décisions écrites** : (a) « une fois qu'un héros a passé »
+   se lit sur l'état durable existant, `quetes.drapeaux._franchissements[k]` (`Quete::noterFranchissement()`) : aucun drapeau
+   neuf ; (b) « move freely » : une figure de ces espèces ENTRE par un bout du miroir et ressort à l'autre, sur le même modèle
+   que les portails (`Portails::voyageDuMonstre()`, le seul point de passage d'un monstre : une figure hors de portée par le
+   chemin normal, dont la portée atteint un bout, en sort par l'autre bout, le plus près d'un héros) ; un miroir à `sens_unique`
+   ne se traverse que de `a` vers `b`, pour les figures comme pour les héros ; (c) les autres figures ne passent pas. Annonce :
+   payload `miroir_monstre` {`monstre`, `instance_id`, `miroir` (l'index du passage), `x`, `y`}, phrase « X traverse le miroir et
+   ressort de l'autre côté », journal (`JournalCombat::TYPES`). (d) ⚠ RÉSERVE, à trancher par René : les Spectres sont ÉTHÉRÉS
+   (`ResolveurTour::appliquerModeDeMarche()` → `Grille::autoriserEthere()`) : ils traversent déjà les murs dans le chemin normal, et
+   atteignent la Réalité sans le miroir. La liste ne leur change donc rien ; elle sert aux espèces qui ne franchissent pas les murs.
+   Les éthérés doivent-ils respecter la barrière du miroir ? Le test emploie le GOBELIN (non éthéré), pour que le passage soit la
+   seule voie.
+
+2. **La Frayeur à CHAQUE héros** — clé de note `par_heros: true` (facultative, booléen ; refus si `quand.declencheur` n'est pas
+   `entree`, la seule forme qui a un héros entrant). Source : *Rise of the Dread Moon* F6646 p. 14, quête 7, note D (« The first
+   time each hero without a Lunar Charm enters the room, the statue here casts the Dread spell Fear on them. »). Forme :
+   `{repere, quand: {declencheur: entree, cible: {salle}, sauf_porte: charme-lunaire}, par_heros: true, alors: [{effet:
+   lancer_sort_sur_heros, sort: frayeur}]}`. **Décisions écrites** : (a) `par_heros` remplace `une_fois` : la note se joue
+   UNE fois par héros, et `une_fois` ne la marque jamais dans `quetes.notes_jouees` ; (b) le souvenir est un drapeau réservé
+   de la quête, `quetes.drapeaux._notes_par_heros[rang] = [personnage_id, …]` (même forme que `_gestes`) : une colonne JSON
+   existante, rien en cache ; (c) « the first time each hero WITHOUT a Lunar Charm enters » : un héros qui entre AVEC le
+   Charme ne consomme pas le souvenir, il se fait compter à sa première entrée sans lui ; (d) la statue est le lanceur
+   (« La statue »). Lecteur : `NotesDeQuete::signaler()` / `attend()` (`jouee()`, `marquerJouee()`).
+   - **Effet `lancer_sort_sur_heros {sort: slug}`** (`MotsClesQuete::LANCER_SORT_SUR_HEROS`, lecteur `effetLancerSortSurHeros()`) :
+     le sort est un slug de `sorts_dread` (publié) dont le type est CONTRÔLE à rupture par Mind — Frayeur (Apeuré) ou Sommeil
+     (Endormi) ; un autre sort est refusé (`valeur_invalide`). Il passe par `MoteurDread::lancerSortDePiege()` (un paramètre
+     `lanceur`, « La statue ») : contresort, garde de la Forge, condition posée, rupture tentée sur-le-champ. Annonce : une
+     ligne du fil « Sort de Dread : Frayeur sur X — Apeuré » (ou « résiste », « rompu aussitôt »).
+
+3. **La chaise qui change de case** — effet `deplacer_meuble {mobilier: index, x, y}` (`MotsClesQuete::DEPLACER_MEUBLE`), et le
+   déclencheur NEUF `fouille_zone_tentee` (`MotsClesQuete::FOUILLE_ZONE_TENTEE`, salle). Source : *First Light*, livret de quêtes
+   FL p. 25, quête 7, note E (« If the heroes search for secret doors, move the chair to an unoccupied square in the room. »).
+   **Décisions écrites** : (a) le texte ne demande pas que la fouille TROUVE quoi que ce soit : le déclencheur est la TENTATIVE
+   de la fouille de zone (réussie ou non), signalée par `ResolveurTour::resoudreJet()` AVANT la réussite ; `fouille_zone`
+   (la réussite, D7) garde son sens ; (b) la case est CHOISIE par l'auteur (`x`, `y` : le coin de l'emprise, après rotation) ;
+   (c) une fois (`une_fois` par défaut) : une seule destination par note, donc un seul déplacement ; (d) la chaise n'est pas
+   un type de la légende de base (`reference/17_mobilier.md`, 11 types) : la quête pose le **Trône** (même identification que
+   la Crypte, quête 8, vérifiée à l'image) — ⚠ à confirmer à l'image avant toute saisie réelle ; (e) les cases d'arrivée
+   sont celles du meuble déplacé, dans LA MÊME SALLE (`mobilier_hors_salle`), et libres.
+   - VALIDATION (`ValidationCampagne::deplacement()`) : `mobilier` index de `quete.mobilier` (`cible_inconnue`) ; `x`, `y` dans
+     le plateau (`hors_plateau`) ; l'emprise dans la salle du meuble (`mobilier_hors_salle`) ; l'emprise NE CHEVAUCHE aucun
+     autre meuble, piège, bloc, figure posée ou escalier (`case_partagee`) ; les cases du meuble lui-même se libèrent en partant.
+   - AU JEU (`MoteurMobilier::raisonDeplacement()`, la même lecture que `raisonGlissade()` pour l'emprise d'arrivée) : une case
+     qui n'est pas libre ne laisse rien bouger — la note reste armée, et le fil dit « ne bouge pas : sa case d'arrivée n'est
+     pas libre » (même annonce que la glissade bloquée). POINT D'ÉCRITURE UNIQUE : `MoteurMobilier::deplacer()` ; `glisser()`
+     n'écrit plus rien elle-même, elle appelle `deplacer()`.
+   - Annonce : « Le trône est porté sur la case (x, y) » (fil `note_de_quete`, effet `deplacer_meuble`).
+
+4. **La tombe qui glisse et révèle la sortie** — aucune clé neuve : `glisser_meuble {mobilier: tombe, direction: n}`, puis
+   `drapeau: tombe_glissee`, et `acces.sortie.cachee_jusqua: tombe_glissee`, sur une note `salle_videe` de la salle de la tombe.
+   Source : *Wizards of Morcar* G1504 p. 33, quêtes 7 et 8 (page « QUESTS 7 & 8 — DOUBLE QUEST »), note D (« When all monsters
+   in this room are defeated, slide the tomb upwards. Read the following to the heroes: « Sir Ragnar appears on the step below
+   the tomb… » … This is the hero's exit. »). **Décisions écrites** : (a) le livret ne chiffre pas le glissement : UNE case,
+   comme toute glissade (décision (a) de la Crypte, E4) ; (b) la sortie n'existe qu'une fois le drapeau posé
+   (`Quete::sortieCachee()` : ni case de sortie, ni option, ni repère) ; (c) la case d'arrivée occupée laisse la tombe sur
+   place et la sortie cachée : la note reste armée. (d) le glissement suit donc la même politique que toute glissade, « case
+   libre ou non » ne veut pas dire qu'une case occupée est forcée. (e) `sortie.cachee_jusqua` exige une note qui pose ce drapeau :
+   une sortie que rien ne fait paraître rendrait la quête injouable (`drapeau_jamais_pose`, lu avec les autres drapeaux de la quête). ⚠ La relecture du 2026-11-22 encodait la sortie comme une
+   porte verrouillée (`verrou` + `ouvrir_porte`) : cette quête reste à REENCODER par l'orchestrateur, sur feu vert.
+   Le texte de G1504 p. 33 dit « quests 7 & 8 » : la note D est celle de la quête double, non de la quête 10.
+
+5. **Le prospecteur, escorté et sans statistiques** — `quete.captif: {mercenaire: "le-prospecteur", x, y, persiste?: true}`. Le
+   mode `escorte` (`Mercenaire::MODE_CAPTIF_ESCORTE`) est désormais accepté par `quete.captif` (refus `valeur_invalide` jusqu'ici) et
+   publié par `GET /constructeur/catalogues` (`captifs`, les deux modes). Source : *Mage of the Mirror* F7539 p. 6 (« This tile
+   represents the old prospector who acts as an ally and is controlled by the hero who finds him ») ; p. 11, quête 4, note B
+   (la herse, « If that hero is killed, the prospector and brass key are returned to their original locations ») ; p. 12, quête 5,
+   notes A et D (« If the prospector is with the heroes, hand the lunarium tile to the first hero who searches for treasure »). **Le
+   livret ne donne AUCUNE statistique** : pas de carte, une tuile. La forme s'en passe : `mode_captif: escorte` (les colonnes du
+   mercenaire ne sont jamais lues pour ce mode) ; il n'est ni une figure, ni un tour, ni une cible. Il est PORTÉ par le héros
+   qui le libère (`etat: porte`, `recruteur_personnage_id`), et suit ce héros.
+   - **Décisions écrites** : (a) `persiste: true` : le prospecteur reste avec le groupe à la quête suivante (le livret le fait
+     passer de la quête 4 à la quête 5) ; un captif escorté vivant, porté en fin de quête, reste `porte` (et `offert`) au lieu de
+     devenir un allié `actif` sans case (`Escorte::congedierEnFinDeQuete()`) ; à la quête suivante `Escorte::poser()` ne pose pas
+     un second exemplaire : il est déjà avec le groupe ; (b) un porteur qui tombe après un passage SANS case propre (le
+     prospecteur a suivi depuis une quête antérieure) le perd : `etat: vaincu`, et le fil le dit ; la pièce D de la quête 5
+     (« monsters take the prospector to room D », prison à clé de laiton) n'est PAS modélisée — écart nommé ; (c) à la sortie,
+     un captif porté compte comme RAMENÉ si son porteur se tient sur une case de sortie (`Escorte::surLaSortie()` ne lisait que
+     `actif` : une quête « ramener » n'aurait jamais pu rendre un escorté). Un porteur SORTI du donjon a emporté le captif :
+     il compte comme ramené (son état de héros n'existe plus à la dernière sortie).
+   - **Condition** : `quand.si_escorte: slug` (`ValidationCampagne`, slug d'un mercenaire `escorte`, `valeur_invalide` sinon) —
+     vraie quand UN héros du groupe PORTE ce captif, où qu'il soit (« with the heroes »). Lecteur :
+     `NotesDeQuete::conditionRemplie()` → `Escorte::porte()`. Aucune salle, aucune adjacence : le livret dit « with the heroes ».
+   - **La note de la quête 5** : `fouille_tresor` sur la salle A, `si_escorte: le-prospecteur`, `alors: [{effet: objet, slug:
+     lunarium}]`. Décision : le prospecteur absent, la note ne joue pas et la fouille tire sa carte de trésor ordinaire ; présent,
+     la fiole REMPLACE la carte (règle des notes, LR p. 14). Le lunarium est l'objet existant (`hors_marche`, `unique`).
+   - Pour Millandriel (même mode, F7539 p. 16-17, quête 10 note G) : la forme est la même, mais la herse et son jet de force
+     ne sont pas modélisés ; NON saisie ici.
+
+- **Vocabulaire** : `MotsClesQuete` — déclencheur `fouille_zone_tentee` (D8), effets `deplacer_meuble` et
+  `lancer_sort_sur_heros`. Clés nouvelles, toutes lues par un lecteur testé : `par_heros` (note), `quand.si_escorte`,
+  `regles.passages[].franchissent_monstres`, `sortie.cachee_jusqua` (désormais lu par la validation : le drapeau doit être posé
+  par une note). Registre testé dans les deux sens (`MotsClesQueteTest`, dont la note complète reçoit les trois nouveautés).
+- **Catalogue publié** (`GET /constructeur/catalogues`, `vocabulaires`) : `sorts_de_controle` (Frayeur, Sommeil : contrôle à
+  rupture par Mind) et `captifs_escortes` (le Prospecteur, la Princesse Millandriel) ; `captifs` publie désormais les deux
+  modes. Payload : `captif_perdu` {`personnage`, `allie`, `allie_id`, `mercenaire_id`} (phrase : « X tombe : Y est emmené… »).
+- **Preuves** : `tests/Feature/Classique/LotE4SuiteTest.php` — chaque point, joué par la vraie route (`POST /choix`,
+  `se_deplacer`, `fouille`), refus nommés, et l'isolement (une quête RPG ou un donjon généré ne bougent pas).
+
 ### Le catalogue des extensions (lot E3, 2026-11-28)
 
 Aucune forme de payload ne change : `GET /constructeur/catalogues` (et l'outil MCP `catalogues`) publie des slugs de plus.
@@ -7884,7 +8008,9 @@ Tout est réservé au mode classique.
   Potion of Warmth, Épée souveraine, Livre doré, nom de la clé de la planque) ; ceux qui demandent une mécanique neuve
   sont tous LIVRÉS au lot E4 (sections ci-dessus) : glissement de meuble, salle fusionnée, pièges de Sommeil, de porte et
   chausse-trappes cachées, miroirs au Charme lunaire, geste exigeant un objet porté, réveil du Gardien du réservoir, Vander,
-  morsure du loup-garou, Cotte elfique, Tome, huile d'immunité, moitiés de la clé d'onyx.
+  morsure du loup-garou, Cotte elfique, Tome, huile d'immunité, moitiés de la clé d'onyx. Le lot E4 SUITE (2026-11-29) livre
+  les cinq derniers cas écartés : figures qui traversent le miroir, Frayeur par héros, chaise portée, tombe et sortie cachée,
+  prospecteur escorté (section « Les miroirs que franchissent les figures… »).
 
 ### Pièges de quête — introuvables, indésarmables (lot K5d, 2026-11-16)
 

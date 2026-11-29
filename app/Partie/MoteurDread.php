@@ -2369,7 +2369,7 @@ final class MoteurDread
      *
      * @return array<string, mixed>  payload `sort_dread`, de la forme de celui d'un monstre, signé du piège
      */
-    public function lancerSortDePiege(Quete $quete, string $nomSort, EtatPersonnageQuete $cible, string $nomPiege): array
+    public function lancerSortDePiege(Quete $quete, string $nomSort, EtatPersonnageQuete $cible, string $nomPiege, ?string $lanceur = null): array
     {
         $sort = SortDread::query()->where('nom', $nomSort)->first()
             ?? throw new \LogicException("Piège « {$nomPiege} » : le sort de Dread « {$nomSort} » est absent du catalogue.");
@@ -2377,8 +2377,9 @@ final class MoteurDread
         // LOT E4 — un sort de CONTRÔLE à rupture par Mind (le Sommeil du coffre, *Spirit Queen's Torment* p. 7) : une victime par
         // appel, une ligne `resultats[]` de la même forme que celle d'un sort de monstre. La salle entière est la boucle de
         // l'appelant (`CoffresPieges::declencher()`, `sort_cibles`). Tout autre contrôle reste refusé, nommé.
+        // LOT E4 SUITE — `lanceur` : la statue de Dread Moon q. 7 D lance Frayeur, pas « le piège » (même ordre, autre nom).
         if ($sort->type === Mot::TYPE_CONTROLE) {
-            if (data_get($sort->effet, 'resistance') !== Mot::RESISTANCE_RUPTURE_PAR_MIND) {
+            if (! self::controleRompuParMind($sort)) {
                 throw new \LogicException("Piège « {$nomPiege} » : « {$nomSort} » est un sort de contrôle sans rupture par Mind, et aucun piège ne le lance aujourd'hui.");
             }
 
@@ -2386,7 +2387,7 @@ final class MoteurDread
                 'type' => 'sort_dread',
                 'sort' => $sort->nom,
                 'condition' => (string) data_get($sort->effet, 'condition_appliquee', 'Étourdi'),
-                'lanceur' => ['nom' => 'Le piège'],
+                'lanceur' => ['nom' => $lanceur ?? 'Le piège'],
                 'resultats' => [$this->controlerHerosDePiege($sort, $cible, $nomPiege)],
             ];
         }
@@ -2403,6 +2404,15 @@ final class MoteurDread
                 $this->frapperHerosDeSort($quete, null, $sort, $cible, data_get($sort->effet, 'type_degat')),
             ],
         ];
+    }
+
+    /**
+     * Lot E4 suite — un sort de CONTRÔLE qu'un piège ou une statue pose sur un héros : type contrôle, rupture par Mind (Sommeil,
+     * Frayeur). Point de passage unique de ce critère : `lancerSortDePiege()` le lit, la validation du constructeur aussi.
+     */
+    public static function controleRompuParMind(SortDread $sort): bool
+    {
+        return $sort->type === Mot::TYPE_CONTROLE && data_get($sort->effet, 'resistance') === Mot::RESISTANCE_RUPTURE_PAR_MIND;
     }
 
     /**
@@ -2445,7 +2455,10 @@ final class MoteurDread
             return $ligne;
         }
 
-        $this->poserConditionHeros($personnage, $condition, 0, 'piege:'.$nomPiege);
+        // La source nomme le SORT (`sort_dread:<nom>`), comme pour un monstre : c'est elle que lit le jet de rupture du début de
+        // tour (`MoteurSorts::conditionsARompre()`). Avec `piege:<nom>`, un héros endormi par le coffre ne tentait jamais de se
+        // réveiller, et la quête restait figée (partie d'essai du lot E4, 2026-11-29).
+        $this->poserConditionHeros($personnage, $condition, 0, 'sort_dread:'.$sort->nom);
         $ligne['effet_applique'] = true;
         $ligne['condition'] = $condition;
 

@@ -232,6 +232,8 @@ function fixturesDesTypesAnnonces(): array
         'attente_allie' => ['allie' => 'Raptor'],
         'captif_libere' => ['personnage' => 'Grom', 'allie' => 'Prospecteur', 'mode' => 'escorte'],
         'captif_repris' => ['personnage' => 'Grom', 'allie' => 'Prospecteur'],
+        // Lot E4 suite : un escorté repris sans case de la quête (vaincu), et une figure qui traverse le miroir.
+        'captif_perdu' => ['personnage' => 'Grom', 'allie' => 'Prospecteur', 'allie_id' => 4, 'mercenaire_id' => 11],
         'sbire_controle' => ['maitre' => 'Albrecht', 'nom' => 'Squelette', 'attaque' => false, 'cible' => $monstre],
         'attaque_monstre' => ['monstre' => 'Gobelin', 'degats' => 1, 'cible' => $cible],
         'deplacement_monstre' => ['monstre' => 'Gobelin', 'chemin' => [['x' => 1, 'y' => 1]]],
@@ -323,6 +325,7 @@ function fixturesDesTypesAnnonces(): array
         'objet_repris' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'objet' => 'Clé de cristal', 'x' => 10, 'y' => 4],
         'portail' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'depuis' => 7, 'numero' => 3, 'x' => 4, 'y' => 5, 'degats' => 0, 'fin_de_tour' => false],
         'portail_monstre' => ['monstre' => 'Orque', 'instance_id' => 7, 'depuis' => 3, 'numero' => 7, 'x' => 9, 'y' => 3],
+        'miroir_monstre' => ['monstre' => 'Gobelin', 'instance_id' => 8, 'miroir' => 0, 'x' => 14, 'y' => 3],
         'labyrinthe_monstre' => ['monstre' => 'Orque', 'instance_id' => 7, 'depuis' => 1, 'x' => 9, 'y' => 3],
         'labyrinthe_sortie' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'de' => 3, 'vers' => 'tunnel', 'x' => 9, 'y' => 3],
         'glissade' => ['personnage_id' => 2, 'nom' => 'Albrecht', 'de' => ['x' => 3, 'y' => 3], 'vers' => ['x' => 9, 'y' => 4],

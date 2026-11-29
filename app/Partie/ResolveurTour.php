@@ -1403,10 +1403,12 @@ final class ResolveurTour
         // d'écourter le même trajet, glissée entre les deux précédentes —
         // `tronquerSurGlace()` remplit `$evenementGlace` (canal latéral, lu
         // plus bas ET après la résolution complète, dans `resoudre()`).
-        $tronque = $this->tronquerSurChausseTrappes(
-            $quete, $this->tronquerSurGlace($quete, $this->tronquerSurRacines($quete, $chemin, $personnage), $personnage), $personnage,
-            null, true,
-        );
+        $avantChausseTrappes = $this->tronquerSurGlace($quete, $this->tronquerSurRacines($quete, $chemin, $personnage), $personnage);
+        $tronque = $this->tronquerSurChausseTrappes($quete, $avantChausseTrappes, $personnage, null, true);
+        // « On any other roll result, their movement ends » (Chausse-trappes, *Rise of the Dread Moon* p. 2-3) : le MOUVEMENT
+        // finit, pas seulement le pas — le reste des points est perdu (le tour, lui, continue : l'action reste). Mode classique
+        // (partie d'essai du lot E4, 2026-11-29) ; le RPG garde ses points restants — défaut signalé à René, branche isolée.
+        $arretChausseTrappes = $quete->estConstruite() && count($tronque) < count($avantChausseTrappes);
 
         // PONT DE CORDE (mode classique, lot E2 — F9907 q. 15 C) : la première case de pont du trajet lance le dé rouge, une
         // fois par tour ; 1-2, le héros s'y agrippe — le trajet s'arrête là. Rien n'est écrit avant le contrôle des pièges
@@ -1615,7 +1617,7 @@ final class ResolveurTour
         // Le courant porteur NE SE PREND QUE sur le trajet réellement parcouru : un piège qui arrête avant la case ne donne rien.
         $gainParcouru = $grille->gainDuTrajet($depart['x'], $depart['y'], $cheminParcouru);
         // L'enlisement arrête la marche sur la case : la salle n'a rien de plus à offrir ce tour.
-        $restantApres = ($arretDur || $passage !== null || $arretSol || $glissade !== null || $labyrinthe !== null) ? 0 : max(0, $restant + $gainParcouru - $couteParcouru);
+        $restantApres = ($arretDur || $passage !== null || $arretSol || $glissade !== null || $labyrinthe !== null || $arretChausseTrappes) ? 0 : max(0, $restant + $gainParcouru - $couteParcouru);
         $mouvementFini = $arretDur || $restantApres <= 0 || $arretSol;
 
         $etat->update([
@@ -5267,6 +5269,15 @@ final class ResolveurTour
             'faces' => array_map(fn ($face) => $face->value, $resultat->faces),
             ...($modificateursJet !== [] ? ['modificateurs' => $modificateursJet] : []),
         ];
+
+        // FOUILLE TENTÉE (lot E4 suite, *First Light* q. 7 : « If the heroes search for secret doors, move the chair… ») : une note
+        // qui tire sur la RECHERCHE, réussie ou non. Signalée avant la réussite, qui garde sa propre règle pour ce qu'elle révèle.
+        if (in_array($option['id'], self::OPTIONS_FOUILLE_ZONE, true) && $quete->carte !== null && $etat->position_x !== null) {
+            $salleCherchee = $this->salleA($quete, (int) $etat->position_x, (int) $etat->position_y);
+            if ($salleCherchee !== null) {
+                app(NotesDeQuete::class)->signaler($quete, MotsClesQuete::FOUILLE_ZONE_TENTEE, ['salle' => $salleCherchee], $personnage);
+            }
+        }
 
         // Fouille de la zone RÉUSSIE (doc 14 §3.1) : un seul jet de Mind révèle
         // les pièges cachés (doc 10 §3) ET les portes secrètes de la salle ou
@@ -11744,6 +11755,11 @@ final class ResolveurTour
             throw ValidationException::withMessages(['option_id' => 'Cette quête n\'a pas de carte.']);
         }
 
+        // Mode classique : pas de fouille de meuble (le menu ne l'offre pas, le résolveur la refuse — `MenuMoteur`).
+        if ($quete->estConstruite()) {
+            throw ValidationException::withMessages(['option_id' => 'En mode classique, on fouille le trésor de la salle, pas un meuble.']);
+        }
+
         // Revalidé ici : le menu peut dater d'avant qu'un compagnon ne vide le
         // meuble, ou d'avant un déplacement qui a éloigné le héros.
         $adjacents = $this->mobilier->fouillablesAdjacents(
@@ -18073,6 +18089,13 @@ final class ResolveurTour
             }
         }
 
+        // UNE SORTIE À CLÉ, UNE FOIS OUVERTE, LE RESTE (partie d'essai du lot E4, 2026-11-29) : le porteur de la clé l'a ouverte —
+        // comme une porte verrouillée ordinaire qu'on ouvre avec sa clé, elle ne se referme pas derrière lui. Sans cela, le
+        // héros qui sortait avec la clé enfermait ses compagnons : le dernier ne pouvait plus quitter le donjon.
+        if (($verrous->verrou($quete)['type'] ?? null) === MoteurPortes::VERROU_CLE) {
+            $verrous->deverrouiller($quete);
+        }
+
         $par = $quete->sortieDuDonjon()['type'];
 
         // LA CHARGE (lot K5k) : son porteur l'emporte hors du donjon.
@@ -19144,6 +19167,25 @@ final class ResolveurTour
             }
 
             $nomPorteur = $captif->recruteur?->nom ?? 'son porteur';
+
+            // LOT E4 SUITE : un escorté SANS case de cette quête (il a suivi le groupe depuis une quête passée) n'a nulle part où
+            // retourner : il est perdu pour la campagne, et le journal le dit. Écart nommé : la prison de la pièce D n'est pas là.
+            if ($captif->position_x === null) {
+                $captif->update(['etat' => 'vaincu', 'recruteur_personnage_id' => null]);
+
+                $payload = [
+                    'type' => 'captif_perdu',
+                    'personnage' => $nomPorteur,
+                    'allie' => $captif->mercenaire?->nom ?? 'Allié',
+                    'allie_id' => $captif->id,
+                    'mercenaire_id' => $captif->mercenaire_id,
+                ];
+
+                Journal::ajouter($groupe, 'action', $payload);
+                $payloads[] = $payload;
+
+                continue;
+            }
 
             $captif->update(['etat' => 'captif', 'recruteur_personnage_id' => null]);
 

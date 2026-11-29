@@ -119,6 +119,31 @@ it('EN JEU : scellée, la sortie ne s\'offre pas ; la note qui l\'ouvre (la mort
         ->assertJsonPath('resultat.type', 'sortie_en_personne');
 });
 
+it('EN JEU (partie d\'essai E4, 2026-11-29) : la sortie à CLÉ, ouverte par son porteur, reste ouverte pour les héros qui suivent', function () {
+    $campagne = campagneLivret(['type' => 'cle', 'objet' => 'cle-de-cuivre']);
+    expect(codesLivret($campagne))->toBe([]);
+    ['code' => $code, 'groupe' => $groupe, 'quete' => $quete, 'heros' => $heros] = partieLivret($this, $campagne);
+    $cle = \App\Models\Objet::where('nom', 'Clé de cuivre')->firstOrFail();
+    $heros->inventaire()->create(['objet_id' => $cle->id, 'emplacement' => 'sac', 'quantite' => 1]);
+    $quete->etatsPersonnages()->where('personnage_id', $heros->id)->update(['position_x' => 19, 'position_y' => 7]);
+
+    // Un compagnon SANS la clé : la porte lui est fermée tant que le porteur ne l'a pas ouverte.
+    $compagnon = Personnage::create([
+        'joueur_id' => $heros->joueur_id, 'nom' => 'Brunhild', 'classe' => 'barbare', 'niveau' => 1,
+        'attribut_body' => 4, 'attribut_mind' => 2, 'pv_body_max' => 8, 'pv_body' => 8, 'pv_mind_max' => 2, 'pv_mind' => 2,
+        'des_attaque' => 3, 'des_defense' => 2, 'deplacement_base' => 4,
+    ]);
+    $verrous = app(\App\Partie\Classique\VerrouDeSortie::class);
+    expect($verrous->statut($quete->fresh(), $compagnon))->toBe(\App\Partie\Classique\VerrouDeSortie::SANS_CLE)
+        ->and(optionSortie($this, $groupe, $code, $heros))->not->toBeNull();
+
+    $this->postJson("/api/groupes/{$code}/choix", ['option_id' => 'sortir_donjon'])->assertAccepted()
+        ->assertJsonPath('resultat.type', 'sortie_en_personne');
+
+    expect(data_get($quete->fresh()->acces, 'sortie.deverrouillee'))->toBeTrue()
+        ->and($verrous->statut($quete->fresh(), $compagnon))->toBe(\App\Partie\Classique\VerrouDeSortie::LIBRE);
+});
+
 it('EN JEU : la porte à condition se tente à chaque passage — raté, le tour s\'achève ; réussi, le héros sort', function () {
     $campagne = campagneLivret(['type' => 'condition', 'condition' => 'porte_de_l_est']);
     ['code' => $code, 'groupe' => $groupe, 'quete' => $quete, 'heros' => $heros] = partieLivret($this, $campagne, mind: 4);

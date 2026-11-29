@@ -54,6 +54,14 @@ final class MotsClesQuete
      */
     public const FOUILLE_ZONE = 'fouille_zone';
 
+    /**
+     * D8 (lot E4 suite, 2026-11-29, *First Light* q. 7 : « If the heroes search for secret doors, move the chair… ») — un
+     * héros CHERCHE les portes secrètes et les pièges de la salle, réussi ou non. Le texte ne demande pas que la fouille
+     * trouve quoi que ce soit : la note tire sur l'action même. Signalé AVANT la réussite, par la même fouille de zone
+     * (`ResolveurTour::resoudreJet()`), qui garde sa propre règle pour ce qu'elle révèle.
+     */
+    public const FOUILLE_ZONE_TENTEE = 'fouille_zone_tentee';
+
     // ─── Lot E1 (2026-11-22) : ce que les dix derniers livrets demandent ─────────────────────────────────────────────
 
     /**
@@ -152,6 +160,11 @@ final class MotsClesQuete
             'cibles' => ['salle'],
             'signale_par' => 'ResolveurTour::resoudreJet()',
             'libelle' => 'un héros réussit la fouille de la zone (pièges, portes secrètes) dans la salle',
+        ],
+        self::FOUILLE_ZONE_TENTEE => [
+            'cibles' => ['salle'],
+            'signale_par' => 'ResolveurTour::resoudreJet()',
+            'libelle' => 'un héros cherche les portes secrètes et les pièges de la salle, réussi ou non',
         ],
         self::TOUR_DU_MJ => [
             'cibles' => ['tour'],
@@ -475,6 +488,21 @@ final class MotsClesQuete
      */
     public const REPRENDRE_MAXIMUM = 'reprendre_maximum';
 
+    /**
+     * Lot E4 suite (2026-11-29, *First Light* q. 7 : « move the chair to an unoccupied square in the room ») — un meuble posé
+     * est porté sur une case CHOISIE par l'auteur (`x`, `y` : le coin de son emprise). Même politique que la glissade : une
+     * case qui n'est pas libre au moment du jeu ne laisse rien bouger, la note reste armée et le fil le dit. Lecteur
+     * `NotesDeQuete::effetDeplacerMeuble()`, point d'écriture UNIQUE `MoteurMobilier::deplacer()` (que `glisser()` appelle).
+     */
+    public const DEPLACER_MEUBLE = 'deplacer_meuble';
+
+    /**
+     * Lot E4 suite (2026-11-29, *Dread Moon* q. 7 D : « the statue here casts the Dread spell Fear on them ») — le Dread lance
+     * un sort de CONTRÔLE à rupture par Mind (`sort` : Frayeur, Sommeil) sur le héros qui déclenche — le même ordre que le sort
+     * d'un piège (`MoteurDread::lancerSortDePiege()`). Lecteur : `NotesDeQuete::effetLancerSortSurHeros()`.
+     */
+    public const LANCER_SORT_SUR_HEROS = 'lancer_sort_sur_heros';
+
     /** Les effets qui en contiennent d'autres (`alors`, `issues[].alors`, `etapes[].alors`, `sinon`) : jamais imbriqués l'un dans l'autre. */
     public const EFFETS_COMPOSES = [self::OFFRE, self::JET, self::EN_ORDRE];
 
@@ -546,6 +574,8 @@ final class MotsClesQuete
         // Lot E4 (2026-11-28) : le maximum d'un héros, gagné sous `cle` et repris sous la même `cle` (le Gardien du réservoir).
         self::MAXIMUM => ['parametres' => ['cle'], 'optionnels' => ['body', 'mind'], 'lecteur' => 'effetMaximum', 'libelle' => 'augmenter le maximum de Corps ou d\'Esprit du héros (la valeur courante ne bouge pas)'],
         self::REPRENDRE_MAXIMUM => ['parametres' => ['cle'], 'optionnels' => [], 'lecteur' => 'effetReprendreMaximum', 'libelle' => 'reprendre au héros les gains de maximum notés sous cette clé'],
+        self::DEPLACER_MEUBLE => ['parametres' => ['mobilier', 'x', 'y'], 'optionnels' => [], 'lecteur' => 'effetDeplacerMeuble', 'libelle' => 'porter un meuble posé sur une case choisie de sa salle'],
+        self::LANCER_SORT_SUR_HEROS => ['parametres' => ['sort'], 'optionnels' => [], 'lecteur' => 'effetLancerSortSurHeros', 'libelle' => 'lancer un sort de contrôle de Dread sur le héros qui déclenche (Frayeur, Sommeil)'],
     ];
 
     /**

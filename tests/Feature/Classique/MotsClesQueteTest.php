@@ -170,6 +170,14 @@ it('une note complète, de chaque déclencheur et de chaque effet, passe la vali
             'alors' => [['effet' => 'maximum', 'cle' => 'source', 'body' => 1], ['effet' => 'reprendre_maximum', 'cle' => 'source']]],
         ['repere' => 'Z', 'quand' => ['declencheur' => 'heros_au_tour_du_mj', 'cible' => ['cases' => [['x' => 7, 'y' => 7], ['x' => 8, 'y' => 7]]],
             'si_sans_monstre' => 'entree'], 'alors' => [['effet' => 'texte', 'texte' => 'Un bruit de pas.']]],
+        // Lot E4 suite (*First Light* q. 7 ; *Dread Moon* q. 7 D ; *Mage of the Mirror* p. 12) : la tentative de fouille porte le
+        // meuble sur une case choisie ; une entrée par héros, la Frayeur ; un captif escorté que l'on porte, pour le lunarium.
+        ['repere' => 'CH', 'quand' => ['declencheur' => 'fouille_zone_tentee', 'cible' => ['salle' => 'entree']],
+            'alors' => [['effet' => 'deplacer_meuble', 'mobilier' => 0, 'x' => 4, 'y' => 3]]],
+        ['repere' => 'FR', 'par_heros' => true, 'quand' => ['declencheur' => 'entree', 'cible' => ['salle' => 'galerie'], 'sauf_porte' => 'charme-lunaire'],
+            'alors' => [['effet' => 'lancer_sort_sur_heros', 'sort' => 'frayeur']]],
+        ['repere' => 'PR', 'quand' => ['declencheur' => 'fouille_tresor', 'cible' => ['salle' => 'galerie'], 'si_escorte' => 'le-prospecteur'],
+            'alors' => [['effet' => 'objet', 'slug' => 'lunarium']]],
     ];
 
     expect(app(ValidationCampagne::class)->valider($doc))->toBe([]);

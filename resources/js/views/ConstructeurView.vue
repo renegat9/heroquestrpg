@@ -874,6 +874,26 @@ function retirerGlyphe(i) {
 function changerUneFois(note, valeur) {
     if (valeur) delete note.une_fois; else note.une_fois = false;
 }
+// Lot E4 suite (Dread Moon q. 7 D : « the first time each hero … enters the room ») : `par_heros` remplace `une_fois`, que la
+// validation refuse avec lui — une fois par héros, pour une entrée.
+function changerParHeros(note, valeur) {
+    if (valeur) { note.par_heros = true; delete note.une_fois; } else delete note.par_heros;
+}
+// Lot E4 suite (Mage of the Mirror / Dread Moon) : les figures qu'un miroir laisse passer une fois qu'un héros l'a franchi ;
+// une liste non vide, ou pas de clé du tout (la validation refuse la liste vide).
+function basculerFigureMiroir(pa, slug, coche) {
+    const liste = (pa.franchissent_monstres ?? []).filter((s) => s !== slug);
+    if (coche) liste.push(slug);
+    if (liste.length === 0) delete pa.franchissent_monstres; else pa.franchissent_monstres = liste;
+}
+// Lot E4 suite : les sorts qu'un effet de note accepte — les invocations pour `invoquer`, les contrôles à rupture par Mind
+// (Frayeur, Sommeil) pour `lancer_sort_sur_heros` ; les autres effets gardent toute la liste.
+function sortsPourEffet(effet) {
+    const tous = catalogues.value?.sorts_dread ?? [];
+    if (effet.effet === 'invoquer') return tous.filter((x) => (vocab.value.sorts_d_invocation ?? []).includes(x.slug));
+    if (effet.effet === 'lancer_sort_sur_heros') return tous.filter((x) => (vocab.value.sorts_de_controle ?? []).includes(x.slug));
+    return tous;
+}
 function effetParDefaut(nom) {
     const effet = { effet: nom };
     for (const p of effetsNote.value[nom]?.parametres ?? []) {
@@ -1743,6 +1763,14 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                         <label class="cst-case" title="Le passage ne se prend que de « de » vers « à » (pas de retour).">
                                             <input type="checkbox" :checked="pa.sens_unique === true" @change="$event.target.checked ? (pa.sens_unique = true) : delete pa.sens_unique" /> sens unique
                                         </label>
+                                        <!-- Lot E4 suite (Dread Moon q. 7 G : « the Specters become able to move freely through the Mirror Gates ») : les figures que le
+                                             miroir laisse passer, une fois qu'un héros l'a franchi. Seul un miroir s'y prête. -->
+                                        <span v-if="pa.miroir === true" class="cst-ligne" title="Une fois qu'un héros a franchi ce miroir, ces figures le traversent aussi.">
+                                            <span class="cst-sous">Figures qui le traversent après un héros :</span>
+                                            <label v-for="m in (couches.monstres ?? [])" :key="`fm${m.slug}`" class="cst-case">
+                                                <input type="checkbox" :checked="(pa.franchissent_monstres ?? []).includes(m.slug)" @change="basculerFigureMiroir(pa, m.slug, $event.target.checked)" /> {{ m.nom }}
+                                            </label>
+                                        </span>
                                         <label>s'il porte
                                             <select :value="pa.si_porte ?? ''" class="cst-input" @change="$event.target.value ? (pa.si_porte = $event.target.value) : delete pa.si_porte">
                                                 <option value="">(peu importe)</option>
@@ -2437,7 +2465,19 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                             <option v-for="id in quete.salles_ouvertes" :key="`ssm${id}`" :value="id">{{ id }}</option>
                                         </select>
                                     </label>
-                                    <label class="cst-case"><input type="checkbox" :checked="note.une_fois !== false" @change="changerUneFois(note, $event.target.checked)" /> une seule fois</label>
+                                    <!-- Lot E4 suite : le captif ESCORTÉ (le Prospecteur) est porté par un héros du groupe, où qu'il soit. -->
+                                    <label>si le captif escorté est porté
+                                        <select :value="note.quand.si_escorte ?? ''" class="cst-input"
+                                            @change="$event.target.value ? (note.quand.si_escorte = $event.target.value) : delete note.quand.si_escorte">
+                                            <option value="">(peu importe)</option>
+                                            <option v-for="sl in (vocab.captifs_escortes ?? [])" :key="`se${sl}`" :value="sl">{{ nomDe('mercenaires', sl) }}</option>
+                                        </select>
+                                    </label>
+                                    <!-- Lot E4 suite (Dread Moon q. 7 D) : une fois PAR HÉROS qui entre ; remplace « une seule fois ». -->
+                                    <label v-if="note.quand.declencheur === 'entree'" class="cst-case" title="La note joue une fois pour chaque héros qui entre, et non une fois pour toute la quête.">
+                                        <input type="checkbox" :checked="note.par_heros === true" @change="changerParHeros(note, $event.target.checked)" /> une fois par héros
+                                    </label>
+                                    <label v-if="note.par_heros !== true" class="cst-case"><input type="checkbox" :checked="note.une_fois !== false" @change="changerUneFois(note, $event.target.checked)" /> une seule fois</label>
                                 </div>
                                 <div v-for="(effet, j) in note.alors" :key="j" class="cst-effet">
                                     <select :value="effet.effet" class="cst-input" @change="changerEffet(note, j, $event.target.value)">
@@ -2503,7 +2543,7 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                         </select>
                                         <!-- Lot E2 (Prophecy of Telor) : le sort de Dread appris, l'Esprit du livret, l'objet de remplacement. -->
                                         <select v-else-if="p === 'sort'" v-model="effet.sort" class="cst-input">
-                                            <option v-for="sd in (catalogues.sorts_dread ?? []).filter((x) => effet.effet !== 'invoquer' || (vocab.sorts_d_invocation ?? []).includes(x.slug))" :key="sd.slug" :value="sd.slug">{{ sd.nom }}</option>
+                                            <option v-for="sd in sortsPourEffet(effet)" :key="sd.slug" :value="sd.slug">{{ sd.nom }}</option>
                                         </select>
                                         <label v-else-if="p === 'des' && effet.effet === 'avancer_sur_chemin'">Dés (le héros avance du total sur le chemin imposé) <input v-model.number="effet.des" type="number" min="1" max="4" class="cst-input cst-num" /></label>
                                         <label v-else-if="p === 'en'">changés en

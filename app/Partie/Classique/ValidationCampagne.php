@@ -176,9 +176,9 @@ final class ValidationCampagne
     /** « Wandering Monster in this Quest: 4 Goblins » (F9528 q. 4) : le plus grand nombre lu dans les livrets, avec de la marge. */
     public const NOMBRE_ERRANTS_MAX = 6;
     private const CLES_NOTE = ['repere', 'quand', 'alors'];
-    private const CLES_NOTE_OPTIONNELLES = ['une_fois'];
+    private const CLES_NOTE_OPTIONNELLES = ['une_fois', 'par_heros'];
     private const CLES_QUAND = ['declencheur', 'cible'];
-    private const CLES_QUAND_OPTIONNELLES = ['si_drapeau', 'sauf_drapeau', 'si_deguise', 'si_porte', 'sauf_porte', 'si_sans_monstre'];
+    private const CLES_QUAND_OPTIONNELLES = ['si_drapeau', 'sauf_drapeau', 'si_deguise', 'si_porte', 'sauf_porte', 'si_sans_monstre', 'si_escorte'];
     private const LONGUEUR_REPERE = 40;
     private const LONGUEUR_DRAPEAU = 40;
     private const CLES_PORTE = ['x', 'y', 'cote', 'type'];
@@ -196,6 +196,9 @@ final class ValidationCampagne
     private array $mercenairesOfferts = [];
     /** Les drapeaux posés par les effets d'une OFFRE (imbriqués) — versés aux drapeaux posés de la quête. @var array<string, true> */
     private array $posesDOffres = [];
+
+    /** Lot E4 suite : les drapeaux que lisent d'autres clés que les notes (la sortie cachée) — `drapeau => chemin`, par quête. */
+    private array $drapeauxLusHorsNotes = [];
 
     /** Clés déjà prévues par `docs/plan-mode-classique.md` §3, pas encore lues : le lot qui les prendra. */
 
@@ -738,7 +741,9 @@ final class ValidationCampagne
                 }
                 if ($this->slugCatalogue($captif, 'mercenaire', "$chemin.captif", 'mercenaires')) {
                     $m = $this->catalogue->index('mercenaires')[(string) $captif['mercenaire']];
-                    if (! $m->captif || $m->mode_captif !== \App\Models\Mercenaire::MODE_CAPTIF_FIGURINE) {
+                    // Lot E4 suite (*Mage of the Mirror* F7539 p. 4) : le mode `escorte` (le Prospecteur) est un captif de quête comme
+                    // un autre — il n'a pas de figurine, seulement une case d'origine et un porteur (`Escorte`).
+                    if (! $m->captif || ! in_array($m->mode_captif, [\App\Models\Mercenaire::MODE_CAPTIF_FIGURINE, \App\Models\Mercenaire::MODE_CAPTIF_ESCORTE], true)) {
                         $this->refuser("$chemin.captif.mercenaire", self::VALEUR_INVALIDE, "« {$captif['mercenaire']} » n'est pas un captif à escorter du catalogue");
                     }
                 }
@@ -940,6 +945,19 @@ final class ValidationCampagne
             if (array_key_exists('une_fois', $note) && !is_bool($note['une_fois'])) {
                 $this->refuser(self::chemin($position, 'une_fois'), self::TYPE_INVALIDE, 'true ou false est attendu');
             }
+            // Lot E4 suite (*Dread Moon* q. 7 D : « The first time each hero without a Lunar Charm enters the room ») : `par_heros`
+            // joue la note UNE fois PAR HÉROS, et remplace `une_fois`. Seule une entrée a un héros qui entre.
+            if (array_key_exists('par_heros', $note)) {
+                if (!is_bool($note['par_heros'])) {
+                    $this->refuser(self::chemin($position, 'par_heros'), self::TYPE_INVALIDE, 'true ou false est attendu');
+                } elseif ($note['par_heros'] === true && (($note['quand']['declencheur'] ?? null) !== MotsClesQuete::ENTREE)) {
+                    $this->refuser(self::chemin($position, 'par_heros'), self::VALEUR_INVALIDE,
+                        'une note « par héros » se déclenche par une ENTRÉE : seule l\'entrée a un héros qui entre');
+                } elseif ($note['par_heros'] === true && array_key_exists('une_fois', $note)) {
+                    $this->refuser(self::chemin($position, 'une_fois'), self::VALEUR_INVALIDE,
+                        'une_fois ne se combine pas avec par_heros : la note joue une fois par héros, pas une fois pour toutes');
+                }
+            }
 
             if (array_key_exists('quand', $note) && ($quand = $this->enObjet($note['quand'], "$position.quand")) !== null) {
                 $this->cles($quand, "$position.quand", self::CLES_QUAND, self::CLES_QUAND_OPTIONNELLES);
@@ -954,6 +972,15 @@ final class ValidationCampagne
                 if (array_key_exists('si_sans_monstre', $quand) && (! is_string($quand['si_sans_monstre'])
                     || ($this->ouvertesFiables && ! isset($this->ouvertes[$quand['si_sans_monstre']])))) {
                     $this->refuser("$position.quand.si_sans_monstre", self::SALLE_INCONNUE, 'une salle ouverte de la quête est attendue');
+                }
+                // Lot E4 suite (*Mage of the Mirror* F7539 p. 12 : « If the prospector is with the heroes… ») : `si_escorte` — le
+                // captif escorté de ce slug est PORTÉ par un héros du groupe. Un mercenaire qui n'est pas escorté ne se porte pas.
+                if (array_key_exists('si_escorte', $quand)) {
+                    $slugEscorte = $quand['si_escorte'];
+                    $escorte = is_string($slugEscorte) ? ($this->catalogue->index('mercenaires')[$slugEscorte] ?? null) : null;
+                    if ($escorte === null || $escorte->mode_captif !== \App\Models\Mercenaire::MODE_CAPTIF_ESCORTE) {
+                        $this->refuser("$position.quand.si_escorte", self::VALEUR_INVALIDE, 'un captif ESCORTÉ du catalogue (le Prospecteur…) est attendu');
+                    }
                 }
                 // Lot E1 : le héros qui déclenche PORTE cet objet (« the hero carrying the Moon Charm », F6646 ; G0052).
                 if (array_key_exists('si_porte', $quand)) {
@@ -1001,6 +1028,12 @@ final class ValidationCampagne
                 $poses[$glyphe['drapeau']] = true;
             }
         }
+
+        // Lot E4 suite : la sortie cachée lit son drapeau hors des notes (`sortie()` est validée avant elles).
+        foreach ($this->drapeauxLusHorsNotes as $drapeau => $ou) {
+            $lus[$drapeau] ??= $ou;
+        }
+        $this->drapeauxLusHorsNotes = [];
 
         foreach ($lus as $drapeau => $ou) {
             if (!isset($poses[$drapeau]) && !isset($this->drapeauxDeCampagne[$drapeau])) {
@@ -1387,6 +1420,19 @@ final class ValidationCampagne
             // Lot E4 : un meuble glisse d'une case, et reste dans sa salle (`glissade()`).
             case MotsClesQuete::GLISSER_MEUBLE:
                 $this->glissade($quete, $effet, $position);
+                break;
+            // Lot E4 suite (*First Light* q. 7) : un meuble porté sur une case choisie, dans sa salle, sur des cases libres.
+            case MotsClesQuete::DEPLACER_MEUBLE:
+                $this->deplacement($quete, $effet, $position);
+                break;
+            // Lot E4 suite (*Dread Moon* q. 7 D) : le Dread lance un sort de CONTRÔLE à rupture par Mind sur le héros (Frayeur, Sommeil).
+            case MotsClesQuete::LANCER_SORT_SUR_HEROS:
+                $slugSort = $this->slugCatalogue($effet, 'sort', $position, 'sorts_dread');
+                $sort = $slugSort === null ? null : ($this->catalogue->index('sorts_dread')[$slugSort] ?? null);
+                if ($sort !== null && !\App\Partie\MoteurDread::controleRompuParMind($sort)) {
+                    $this->refuser("$position.sort", self::VALEUR_INVALIDE,
+                        "« {$sort->nom} » n'est pas un sort de contrôle à rupture par Mind (Frayeur, Sommeil) : un sort de Dread ne se lance pas sur un héros autrement");
+                }
                 break;
             case MotsClesQuete::RETIRER_MEUBLE:
                 $this->indexDe($quete, 'mobilier', $effet['mobilier'] ?? null, "$position.mobilier");
@@ -2380,7 +2426,12 @@ final class ValidationCampagne
         // SORTIE CACHÉE (lot E1) : « This exit door only appears once a hero has found the Elixir of Life » (G0053 q. 10-13) —
         // le nom du drapeau qui la fait paraître (posé par une note).
         if (is_array($sortie) && array_key_exists('cachee_jusqua', $sortie)) {
-            $this->nomDeDrapeau($sortie, 'cachee_jusqua', self::chemin($chemin, 'sortie'));
+            $nomCachee = $this->nomDeDrapeau($sortie, 'cachee_jusqua', self::chemin($chemin, 'sortie'));
+            // Lot E4 suite : une sortie que son drapeau fait paraître, posé par une NOTE de la quête — sinon la sortie n'existerait
+            // jamais, et la quête ne se finirait pas (même contrôle que `si_drapeau`, lu à la fin des notes).
+            if ($nomCachee !== null) {
+                $this->drapeauxLusHorsNotes[$nomCachee] ??= self::chemin($chemin, 'sortie').'.cachee_jusqua';
+            }
             unset($sortie['cachee_jusqua']);
         }
         $this->acces($sortie, self::chemin($chemin, 'sortie'), 'sortie');
@@ -2787,6 +2838,67 @@ final class ValidationCampagne
         }
     }
 
+    /**
+     * Lot E4 suite (*First Light* q. 7 : « move the chair to an unoccupied square in the room ») — `deplacer_meuble {mobilier,
+     * x, y}` : le coin de l'emprise de destination, dans la SALLE du meuble, sur des cases que rien n'occupe au moment de la
+     * pose (les cases du meuble lui-même se libèrent en partant). Au jeu, `MoteurMobilier::raisonDeplacement()` refait la même
+     * lecture : une case prise entre-temps laisse le meuble où il est.
+     */
+    private function deplacement(array $quete, array $effet, string $position): void
+    {
+        $this->indexDe($quete, 'mobilier', $effet['mobilier'] ?? null, "$position.mobilier");
+        $index = $effet['mobilier'] ?? null;
+        $meuble = is_int($index) ? ($quete['mobilier'][$index] ?? null) : null;
+        $type = is_array($meuble) ? ($this->catalogue->index('mobilier')[$meuble['slug'] ?? ''] ?? null) : null;
+
+        if (!is_int($effet['x'] ?? null) || !is_int($effet['y'] ?? null)) {
+            $this->refuser($position, self::VALEUR_INVALIDE, 'x et y, deux entiers : le coin de la case d\'arrivée du meuble');
+
+            return;
+        }
+        if (!is_array($meuble) || $type === null) {
+            return; // un meuble inconnu est déjà refusé par `indexDe()` ou `meuble()`
+        }
+
+        $x = (int) $effet['x'];
+        $y = (int) $effet['y'];
+        if ($x === (int) $meuble['x'] && $y === (int) $meuble['y']) {
+            $this->refuser($position, self::VALEUR_INVALIDE, 'le meuble doit changer de case : il est déjà en ('.$x.', '.$y.')');
+
+            return;
+        }
+
+        [$l, $h] = self::empriseMeuble((int) $type->largeur, (int) $type->hauteur, (int) ($meuble['rotation'] ?? 0));
+        $propres = [];
+        foreach (Grille::cellulesEmprise((int) $meuble['x'], (int) $meuble['y'], $l, $h) as $c) {
+            $propres[$c['x'].','.$c['y']] = true;
+        }
+        $salleDuMeuble = $this->salleEn((int) $meuble['x'], (int) $meuble['y']);
+
+        foreach (Grille::cellulesEmprise($x, $y, $l, $h) as $c) {
+            if (!$this->dansPlateau($c['x'], $c['y'])) {
+                $this->refuser($position, self::HORS_PLATEAU, "« {$type->nom} » sortirait du plateau en ({$c['x']}, {$c['y']})");
+
+                return;
+            }
+            if ($this->salleEn($c['x'], $c['y']) !== $salleDuMeuble) {
+                $this->refuser($position, self::MOBILIER_HORS_SALLE,
+                    "« {$type->nom} » ne peut pas quitter sa salle : la case ({$c['x']}, {$c['y']}) est hors de la salle");
+
+                return;
+            }
+            if (isset($propres[$c['x'].','.$c['y']])) {
+                continue;
+            }
+            foreach ($this->occupees[$c['x'].','.$c['y']] ?? [] as $occupant) {
+                $this->refuser($position, self::CASE_PARTAGEE,
+                    "la case ({$c['x']}, {$c['y']}) est prise par {$occupant['nom']} : « {$type->nom} » n'y tient pas");
+
+                return;
+            }
+        }
+    }
+
     private function regles(array $quete, string $chemin, array $document): void
     {
         if (!array_key_exists('regles', $quete)) {
@@ -3134,7 +3246,24 @@ final class ValidationCampagne
                 }
                 // Lot E4 (Mage of the Mirror q. 9 B ; Dread Moon q. 7 G, q. 9 C) : `si_porte` — le héros qui passe porte l'objet ;
                 // `sens_unique` — on ne repasse pas de `b` vers `a` ; `miroir` — les deux bouts se dessinent comme des miroirs.
-                $this->cles($passage, "$ici.$k", ['a', 'b'], ['si_drapeau', 'si_porte', 'sens_unique', 'miroir']);
+                $this->cles($passage, "$ici.$k", ['a', 'b'], ['si_drapeau', 'si_porte', 'sens_unique', 'miroir', 'franchissent_monstres']);
+                // Lot E4 suite (*Rise of the Dread Moon* q. 7 G) : les espèces que le miroir laisse passer une fois qu'un héros l'a
+                // franchi. Seul un MIROIR se laisse franchir par les figures ; la liste nomme des slugs du catalogue `monstres`.
+                if (array_key_exists('franchissent_monstres', $passage)) {
+                    $ligneFigures = "$ici.$k.franchissent_monstres";
+                    $liste = $passage['franchissent_monstres'];
+                    if (empty($passage['miroir'])) {
+                        $this->refuser($ligneFigures, self::VALEUR_INVALIDE, 'seul un miroir (miroir: true) se laisse franchir par les figures');
+                    } elseif (! is_array($liste) || $liste === [] || ! array_is_list($liste)) {
+                        $this->refuser($ligneFigures, self::TYPE_INVALIDE, 'une liste non vide de slugs de figures est attendue');
+                    } else {
+                        foreach ($liste as $i => $slug) {
+                            if (! is_string($slug) || ! isset($this->catalogue->index('monstres')[$slug])) {
+                                $this->refuser("$ligneFigures.$i", self::CATALOGUE_INCONNU, 'une figure du catalogue est attendue');
+                            }
+                        }
+                    }
+                }
                 foreach (['a', 'b'] as $bout) {
                     if (($case = $this->enObjet($passage[$bout] ?? null, "$ici.$k.$bout")) !== null) {
                         $this->cles($case, "$ici.$k.$bout", self::CLES_CASE);

@@ -39,6 +39,18 @@ final class Escorte
         if (! $mercenaire instanceof Mercenaire) {
             return;
         }
+        // Lot E4 suite : un escorté déjà PORTÉ par le groupe (persisté d'une quête précédente) ne reçoit pas un second exemplaire :
+        // il est déjà avec les héros, il reste à cet endroit (`congedierEnFinDeQuete()`).
+        if ($mercenaire->estCaptifEscorte()) {
+            $dejaPorte = GroupeMercenaire::where('groupe_id', $quete->groupe_id)->where('mercenaire_id', $mercenaire->id)
+                ->where('etat', 'porte')->where('offert', true)->first();
+            if ($dejaPorte !== null) {
+                $quete->update(['captif_mercenaire_id' => $dejaPorte->id]);
+
+                return;
+            }
+        }
+
         $captif = GroupeMercenaire::create([
             'groupe_id' => $quete->groupe_id,
             'mercenaire_id' => $mercenaire->id,
@@ -56,20 +68,64 @@ final class Escorte
         return is_array(data_get($quete->documentConstruit(), 'captif'));
     }
 
-    /** Vivant, libéré, et sur une case de sortie MAINTENANT ? */
+    /**
+     * Vivant, libéré, et sur une case de sortie MAINTENANT ? Un captif PORTÉ (lot E4 suite, *Mage of the Mirror* q. 4 : « leave
+     * through the wooden exit door with the prospector ») n'a pas de case : il est où son porteur est. Un porteur qui a QUITTÉ le
+     * donjon l'a emporté par la sortie (la seule façon de sortir) : le captif est ramené. Un porteur tombé ne le ramène pas.
+     */
     public function surLaSortie(Quete $quete): bool
     {
         $captif = $quete->captif;
-        if ($captif === null || $captif->etat !== 'actif' || $captif->position_x === null) {
+        if ($captif === null) {
             return false;
         }
+
+        if ($captif->etat === 'porte') {
+            $porteur = $captif->recruteur_personnage_id === null ? null
+                : $quete->etatsPersonnages()->where('personnage_id', $captif->recruteur_personnage_id)->first();
+            if ($porteur === null) {
+                return true; // il est sorti avec son porteur
+            }
+            if ($porteur->tombe || $porteur->position_x === null) {
+                return false;
+            }
+            $x = (int) $porteur->position_x;
+            $y = (int) $porteur->position_y;
+        } elseif ($captif->etat === 'actif' && $captif->position_x !== null) {
+            $x = (int) $captif->position_x;
+            $y = (int) $captif->position_y;
+        } else {
+            return false;
+        }
+
         foreach ($quete->sortieDuDonjon()['cases'] as $case) {
-            if ((int) $case['x'] === (int) $captif->position_x && (int) $case['y'] === (int) $captif->position_y) {
+            if ((int) $case['x'] === $x && (int) $case['y'] === $y) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Lot E4 suite (*Mage of the Mirror* F7539 p. 12 : « If the prospector is with the heroes… ») — l'escorté de ce slug est PORTÉ
+     * par un héros du groupe qui tient encore debout DANS CETTE QUÊTE. Un porteur tombé, ou sorti, ne le porte plus.
+     */
+    public function porte(Quete $quete, string $slug): bool
+    {
+        $mercenaire = app(CatalogueConstructeur::class)->index('mercenaires')[$slug] ?? null;
+        if ($mercenaire === null) {
+            return false;
+        }
+
+        $porteurs = GroupeMercenaire::where('groupe_id', $quete->groupe_id)->where('mercenaire_id', $mercenaire->id)
+            ->where('etat', 'porte')->whereNotNull('recruteur_personnage_id')->get();
+
+        return $porteurs->contains(function (GroupeMercenaire $captif) use ($quete): bool {
+            $porteur = $quete->etatsPersonnages()->where('personnage_id', $captif->recruteur_personnage_id)->first();
+
+            return $porteur !== null && ! $porteur->tombe;
+        });
     }
 
     /** Le dernier héros sort : on constate, une fois pour toutes, si le captif est ramené. */
@@ -206,7 +262,11 @@ final class Escorte
             return;
         }
         if (data_get($quete->documentConstruit(), 'captif.persiste') === true && in_array($captif->etat, ['actif', 'porte'], true)) {
-            $captif->update(['etat' => 'actif', 'offert' => true, 'position_x' => null, 'position_y' => null]);
+            // Lot E4 suite : un escorté PORTÉ reste porté (il suit le groupe) — sans case, puisque sa case est celle d'une quête
+            // passée. Un allié `actif` persisté devient, comme avant, une figure offerte.
+            $captif->update($captif->etat === 'porte'
+                ? ['offert' => true, 'position_x' => null, 'position_y' => null]
+                : ['etat' => 'actif', 'offert' => true, 'position_x' => null, 'position_y' => null]);
 
             return;
         }

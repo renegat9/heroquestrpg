@@ -154,6 +154,9 @@ final class Portails
      * chemin normal qui peut gagner l'une des cases d'un portail déjà utilisé ressort sur une case d'un AUTRE portail utilisé,
      * le plus près du héros le plus proche. Rend l'annonce `portail_monstre`, ou `null`.
      *
+     * LE MIROIR (lot E4 suite) passe par ce MÊME point : un miroir ouvert (`miroirsOuvertsPour()`) est un lien d'entrée et de
+     * sortie comme un portail, à son autre bout seulement (un seul sens si `sens_unique`). Annonce `miroir_monstre`.
+     *
      * @param  array{0: mixed, 1: list<array{x: int, y: int}>}|null  $meilleure
      * @return array<string, mixed>|null
      */
@@ -161,19 +164,38 @@ final class Portails
     {
         $utilises = (array) data_get($quete->relire('drapeaux')->drapeaux, self::UTILISES, []);
         $portails = collect(self::portails($quete))->filter(fn (array $p) => in_array($p['numero'], $utilises, true))->values();
+        $miroirs = self::miroirsOuvertsPour($quete, $instance);
         $portee = $instance->deplacementEffectif();
-        if ($portails->count() < 2 || $portee <= 0 || $instance->position_x === null
+        if (($portails->count() < 2 && $miroirs === []) || $portee <= 0 || $instance->position_x === null
             || ($meilleure !== null && count($meilleure[1]) <= $portee)) {
             return null;
         }
+
+        // LES LIENS (lot E4 suite) : une ENTRÉE (les cases par lesquelles la figure peut entrer) et ses SORTIES. Un portail
+        // utilisé s'ouvre sur tout AUTRE portail utilisé ; un miroir ouvert ne ressort qu'à son autre bout, et d'un seul côté
+        // si `sens_unique`. Un seul parcours pour les deux : ce qui change, c'est seulement l'annonce.
+        $liens = [];
+        foreach ($portails as $p) {
+            $sorties = $portails->reject(fn (array $q) => $q['numero'] === $p['numero'])
+                ->flatMap(fn (array $q) => array_map(fn (array $c) => [...$c, 'numero' => $q['numero'], 'miroir' => null], $q['cases']))
+                ->values()->all();
+            $liens[] = ['cases' => $p['cases'], 'sorties' => $sorties, 'numero' => $p['numero'], 'miroir' => null];
+        }
+        foreach ($miroirs as $m) {
+            $liens[] = ['cases' => [$m['a']], 'sorties' => [[...$m['b'], 'numero' => null, 'miroir' => $m['k']]], 'numero' => null, 'miroir' => $m['k']];
+            if (! $m['sens_unique']) {
+                $liens[] = ['cases' => [$m['b']], 'sorties' => [[...$m['a'], 'numero' => null, 'miroir' => $m['k']]], 'numero' => null, 'miroir' => $m['k']];
+            }
+        }
+
         $mx = (int) $instance->position_x;
         $my = (int) $instance->position_y;
         $entree = null;
-        foreach ($portails as $p) {
-            foreach ($p['cases'] as $c) {
+        foreach ($liens as $lien) {
+            foreach ($lien['cases'] as $c) {
                 $chemin = ($c['x'] === $mx && $c['y'] === $my) ? [] : $grille->chemin($mx, $my, $c['x'], $c['y']);
                 if ($chemin !== null && count($chemin) < $portee && ($entree === null || count($chemin) < $entree[1])) {
-                    $entree = [$p, count($chemin)];
+                    $entree = [$lien, count($chemin)];
                 }
             }
         }
@@ -182,28 +204,61 @@ final class Portails
         }
         $heros = $quete->etatsPersonnages()->where('tombe', false)->whereNotNull('position_x')->get();
         $sortie = null;
-        foreach ($portails as $p) {
-            if ($p['numero'] === $entree[0]['numero']) {
+        foreach ($entree[0]['sorties'] as $c) {
+            if (! $grille->estTraversable($c['x'], $c['y'])) {
                 continue;
             }
-            foreach ($p['cases'] as $c) {
-                if (! $grille->estTraversable($c['x'], $c['y'])) {
-                    continue;
-                }
-                $distance = $heros->min(fn ($h) => abs((int) $h->position_x - $c['x']) + abs((int) $h->position_y - $c['y']));
-                if ($distance !== null && ($sortie === null || $distance < $sortie[2])) {
-                    $sortie = [$c['x'], $c['y'], $distance, $p['numero']];
-                }
+            $distance = $heros->min(fn ($h) => abs((int) $h->position_x - $c['x']) + abs((int) $h->position_y - $c['y']));
+            if ($distance !== null && ($sortie === null || $distance < $sortie[2])) {
+                $sortie = [$c['x'], $c['y'], $distance, $c];
             }
         }
         if ($sortie === null) {
             return null;
         }
         $instance->update(['position_x' => $sortie[0], 'position_y' => $sortie[1]]);
-        $payload = ['type' => 'portail_monstre', 'monstre' => $instance->nomAffiche(), 'instance_id' => (int) $instance->id,
-            'depuis' => (int) $entree[0]['numero'], 'numero' => (int) $sortie[3], 'x' => $sortie[0], 'y' => $sortie[1]];
-        app(TamponAnnonces::class)->annoncer($groupe, $payload, ['type' => 'monstre', 'id' => $instance->id, 'nom' => $instance->nomAffiche()]);
+        $nom = $instance->nomAffiche();
+        $payload = $entree[0]['miroir'] !== null
+            ? ['type' => 'miroir_monstre', 'monstre' => $nom, 'instance_id' => (int) $instance->id,
+                'miroir' => (int) $entree[0]['miroir'], 'x' => $sortie[0], 'y' => $sortie[1]]
+            : ['type' => 'portail_monstre', 'monstre' => $nom, 'instance_id' => (int) $instance->id,
+                'depuis' => (int) $entree[0]['numero'], 'numero' => (int) $sortie[3]['numero'], 'x' => $sortie[0], 'y' => $sortie[1]];
+        app(TamponAnnonces::class)->annoncer($groupe, $payload, ['type' => 'monstre', 'id' => $instance->id, 'nom' => $nom]);
 
         return $payload;
+    }
+
+    /**
+     * LES MIROIRS QU'UNE FIGURE PEUT FRANCHIR (lot E4 suite, *Rise of the Dread Moon* q. 7 G : « If a hero passes through the
+     * Mirror Gates, the Specters become able to move freely through the Mirror Gates ») : un `miroir: true` dont
+     * `franchissent_monstres` nomme l'espèce de la figure, et qu'un héros a DÉJÀ franchi (`quetes.drapeaux._franchissements[k]`,
+     * écrit par `Quete::noterFranchissement()`). Lecture seule.
+     *
+     * @return list<array{k: int, a: array{x: int, y: int}, b: array{x: int, y: int}, sens_unique: bool}>
+     */
+    public static function miroirsOuvertsPour(Quete $quete, InstanceMonstre $instance): array
+    {
+        if (! $quete->estConstruite()) {
+            return [];
+        }
+
+        // L'espèce se lit au catalogue (`CatalogueConstructeur::definition('monstres')` : la colonne `nom_base`), comme le slug
+        // que la validation accepte dans `franchissent_monstres`.
+        $espece = CatalogueConstructeur::slug((string) $instance->monstre?->nom_base);
+        $franchis = (array) data_get($quete->relire('drapeaux')->drapeaux, '_franchissements', []);
+        $ouverts = [];
+
+        foreach ((array) data_get($quete->documentConstruit(), 'regles.passages', []) as $k => $p) {
+            if (empty($p['miroir']) || ! in_array($espece, (array) ($p['franchissent_monstres'] ?? []), true)
+                || empty($franchis[$k] ?? [])) {
+                continue;
+            }
+            $ouverts[] = ['k' => (int) $k,
+                'a' => ['x' => (int) $p['a']['x'], 'y' => (int) $p['a']['y']],
+                'b' => ['x' => (int) $p['b']['x'], 'y' => (int) $p['b']['y']],
+                'sens_unique' => ! empty($p['sens_unique'])];
+        }
+
+        return $ouverts;
     }
 }

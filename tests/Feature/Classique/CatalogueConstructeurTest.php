@@ -135,6 +135,14 @@ it('payload() publie les couches posables, les classes et les vocabulaires lus d
             'sorts_d_amelioration' => \App\Models\SortDread::query()->orderBy('nom')->get()
                 ->filter(fn ($sort) => $sort->type === \App\Engine\MotsClesSortDread::TYPE_AMELIORATION)
                 ->map(fn ($sort) => \App\Partie\Classique\CatalogueConstructeur::slug($sort->nom))->values()->all(),
+            // Lot E4 suite : les sorts de contrôle à rupture par Mind (`lancer_sort_sur_heros`) et les captifs ESCORTÉS
+            // (`quand.si_escorte`), triés par slug comme le catalogue les publie.
+            'sorts_de_controle' => \App\Models\SortDread::query()->get()
+                ->filter(fn ($sort) => \App\Partie\MoteurDread::controleRompuParMind($sort))
+                ->map(fn ($sort) => \App\Partie\Classique\CatalogueConstructeur::slug($sort->nom))->sort()->values()->all(),
+            'captifs_escortes' => \App\Models\Mercenaire::query()->get()
+                ->filter(fn ($m) => $m->captif && $m->mode_captif === \App\Models\Mercenaire::MODE_CAPTIF_ESCORTE)
+                ->map(fn ($m) => \App\Partie\Classique\CatalogueConstructeur::slug((string) $m->nom))->sort()->values()->all(),
         ]);
 });
 
@@ -157,9 +165,11 @@ it('payload() publie les sorts et les captifs à escorter que la validation acce
     $captifs = collect($payload['captifs'])->pluck('slug')->all();
     expect($captifs)->toContain('sir-ragnar-livret-de-base', 'sigill', 'udren')
         ->and(array_intersect($captifs, collect($payload['mercenaires'])->pluck('slug')->all()))->toBe([]);
+    // Lot E4 suite : le captif ESCORTÉ (le Prospecteur) est un captif de quête publié, comme la figurine.
+    expect($captifs)->toContain('le-prospecteur');
     foreach (\App\Models\Mercenaire::all() as $m) {
         $slug = CatalogueConstructeur::slug((string) $m->nom);
         $publie = in_array($slug, $captifs, true);
-        expect($publie)->toBe((bool) $m->captif && $m->mode_captif === \App\Models\Mercenaire::MODE_CAPTIF_FIGURINE);
+        expect($publie)->toBe((bool) $m->captif && in_array($m->mode_captif, [\App\Models\Mercenaire::MODE_CAPTIF_FIGURINE, \App\Models\Mercenaire::MODE_CAPTIF_ESCORTE], true));
     }
 });

@@ -257,9 +257,8 @@ final class MoteurPieges
                 // LA MARCHE CONTINUE (*The Frozen Horror* p. 6, René 2026-11-29) : la Stalactite et la Hache balancière blessent le
                 // héros sans arrêter sa course — leur texte ne dit pas « their turn immediately ends », contrairement aux trois
                 // pièges de sol du jeu de base (*First Light* p. 10). Un héros mis à terre s'arrête, lui, là où il tombe.
-                if (data_get(Piege::find($carte->grille['pieges'][$index]['piege_id'] ?? null)?->effet, 'marche_continue') === true
-                    && ! $etat->fresh()->tombe) {
-                    $declenchements[array_key_last($declenchements)]['marche_continue'] = true;
+                // Le payload le porte déjà (`declencher()`, posé avant le journal) : rien n'est réécrit ici.
+                if (! empty($payload['marche_continue'])) {
                     $provenance = ['x' => $x, 'y' => $y];
 
                     continue;
@@ -773,6 +772,13 @@ final class MoteurPieges
         if ($faces !== null) {
             $payload['faces'] = $faces;
             $payload['touches'] = $touches;
+        }
+
+        // LA MARCHE CONTINUE (Stalactite, Hache balancière — F5815 p. 6) : marquée AVANT le journal. Le déplacement qui croise
+        // le piège porte ce MÊME payload (`pieges_declenches`) : identiques, `JournalCombat::depuisEvenements()` ne le dit
+        // qu'une fois. Marqué après coup, il différait et le journal disait chaque coup deux fois (partie d'essai E4).
+        if (data_get($piege?->effet, 'marche_continue') === true && ! $tombe) {
+            $payload['marche_continue'] = true;
         }
 
         Journal::ajouter($groupe, 'action', $payload, [

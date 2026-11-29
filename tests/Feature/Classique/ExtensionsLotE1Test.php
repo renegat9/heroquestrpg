@@ -469,7 +469,11 @@ it('une porte ouverte au départ : la salle derrière se révèle quand un héro
 });
 
 it('une sortie cachée n\'existe pas tant que son drapeau n\'est pas posé', function () {
-    $campagne = campagneE1(['sortie' => ['type' => 'porte', 'x' => 19, 'y' => 7, 'cote' => 'e', 'cachee_jusqua' => 'elixir']]);
+    // Lot E4 suite : une sortie cachée jusqu'à un drapeau que RIEN ne pose n'est jamais jouable — la validation le refuse. La quête
+    // porte donc la note qui pose l'élixir (au premier tour du maître du jeu, après que la sortie est restée cachée).
+    $campagne = campagneE1(['sortie' => ['type' => 'porte', 'x' => 19, 'y' => 7, 'cote' => 'e', 'cachee_jusqua' => 'elixir'],
+        'notes' => [['repere' => 'E', 'quand' => ['declencheur' => 'tour_du_mj', 'cible' => ['tour' => 1]],
+            'alors' => [['effet' => 'drapeau', 'nom' => 'elixir']]]]]);
     expect(codesE1($campagne))->toBe([]);
     ['quete' => $quete] = partieE1($this, $campagne);
 

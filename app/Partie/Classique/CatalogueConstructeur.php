@@ -88,6 +88,35 @@ final class CatalogueConstructeur
     }
 
     /** @return list<array{slug: string, nom: string}> trié par nom */
+    /**
+     * Lot E4 suite : les sorts qu'un effet `lancer_sort_sur_heros` accepte (contrôle à rupture par Mind), triés par slug —
+     * un ordre fixe, pour que le vocabulaire publié ne dépende pas de l'ordre d'insertion des lignes.
+     *
+     * @return list<string>
+     */
+    private function slugsDeControle(): array
+    {
+        $slugs = array_keys(array_filter($this->index('sorts_dread'), fn (Model $sort) => \App\Partie\MoteurDread::controleRompuParMind($sort)));
+        sort($slugs);
+
+        return array_values($slugs);
+    }
+
+    /**
+     * Lot E4 suite : les captifs ESCORTÉS (le Prospecteur, la Princesse Millandriel) que `quete.captif` et `si_escorte` nomment,
+     * triés par slug.
+     *
+     * @return list<string>
+     */
+    private function slugsEscortes(): array
+    {
+        $slugs = array_keys(array_filter($this->index('mercenaires'),
+            fn (Model $m) => $m->captif && $m->mode_captif === \App\Models\Mercenaire::MODE_CAPTIF_ESCORTE));
+        sort($slugs);
+
+        return array_values($slugs);
+    }
+
     public function palette(string $couche): array
     {
         [, $colonne] = self::definition($couche);
@@ -172,7 +201,8 @@ final class CatalogueConstructeur
             'captifs' => array_values(array_filter($this->palette('mercenaires'), function (array $ligne): bool {
                 $m = $this->index('mercenaires')[$ligne['slug']];
 
-                return $m->captif && $m->mode_captif === \App\Models\Mercenaire::MODE_CAPTIF_FIGURINE;
+                // Lot E4 suite : le captif escorté (le Prospecteur) est un captif de quête, comme la figurine.
+                return $m->captif && in_array($m->mode_captif, [\App\Models\Mercenaire::MODE_CAPTIF_FIGURINE, \App\Models\Mercenaire::MODE_CAPTIF_ESCORTE], true);
             })),
             'vocabulaires' => [
                 'rotations' => ValidationCampagne::ROTATIONS,
@@ -202,6 +232,10 @@ final class CatalogueConstructeur
                 // Lot E2 (*Wizards of Morcar* q. 7 D) : les sorts qu'un profil peut avoir DÉJÀ lancés (`sorts_actifs`).
                 'sorts_d_amelioration' => array_values(array_keys(array_filter($this->index('sorts_dread'),
                     fn (Model $sort) => $sort->type === \App\Engine\MotsClesSortDread::TYPE_AMELIORATION))),
+                // Lot E4 suite : les sorts qu'un effet `lancer_sort_sur_heros` accepte (Frayeur, Sommeil), et les captifs ESCORTÉS
+                // que `quand.si_escorte` nomme (le Prospecteur) — des slugs, comme les autres vocabulaires.
+                'sorts_de_controle' => $this->slugsDeControle(),
+                'captifs_escortes' => $this->slugsEscortes(),
             ],
         ];
     }

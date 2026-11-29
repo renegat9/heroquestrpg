@@ -338,6 +338,19 @@ trait LignesEffetsAutomatiques
     }
 
     /**
+     * Lot E4 suite — un escorté porté depuis une quête passée, repris dans une quête où il n'a pas de case : il n'a nulle part où
+     * retourner, il est perdu pour la campagne (écart nommé : la prison de la pièce D n'est pas modélisée).
+     */
+    private function captifPerdu(array $a): array
+    {
+        return [[
+            'texte' => ((string) ($a['personnage'] ?? 'Son porteur')).' tombe : '
+                .((string) ($a['allie'] ?? 'le captif')).' est emmené, et ne sera pas revu dans cette campagne',
+            'ton' => 'echec',
+        ]];
+    }
+
+    /**
      * Le héros joué par le MJ (*Commandement*) : trois issues, un seul tour perdu pour lui.
      *
      * @return list<array{texte: string, ton: string}>
@@ -1160,6 +1173,33 @@ trait LignesEffetsAutomatiques
                     $lignes[] = ['texte' => 'Sort de Dread : '.($effet['sort'] ?? 'une invocation').(isset($effet['de']) ? ' (dé : '.(int) $effet['de'].')' : '').' — '
                         .($noms->isEmpty() ? 'aucune place pour les figures, rien ne paraît' : 'surgissent : '.$noms->countBy()->map(fn (int $n, string $nom) => "{$n} {$nom}")->implode(', ')),
                         'ton' => $noms->isEmpty() ? 'info' : 'subit'];
+                    break;
+                // Lot E4 suite (*First Light* q. 7) : le meuble porté sur la case choisie, ou resté sur place (case prise).
+                case 'deplacer_meuble':
+                    $nomMeuble = (string) ($effet['nom'] ?? 'Le meuble');
+                    if (! empty($effet['glisse'])) {
+                        $lignes[] = ['texte' => "{$nomMeuble} est porté sur la case (".(int) ($effet['vers']['x'] ?? 0).', '.(int) ($effet['vers']['y'] ?? 0).')', 'ton' => 'info'];
+                    } elseif (($effet['raison'] ?? null) !== 'detruit') {
+                        $lignes[] = ['texte' => "{$nomMeuble} ne bouge pas : sa case d'arrivée n'est pas libre", 'ton' => 'info'];
+                    }
+                    break;
+                // Lot E4 suite (*Dread Moon* q. 7 D) : la statue lance un sort de contrôle sur le héros qui entre — la même
+                // ligne que le sort d'un piège (`JournalCombat`) : subi, résisté, ou subi puis libéré aussitôt.
+                case 'lancer_sort_sur_heros':
+                    $sortNom = (string) ($effet['sort'] ?? 'un sort de Dread');
+                    $r = (array) ($effet['resultats'][0] ?? []);
+                    if (! isset($r['cible'])) {
+                        $lignes[] = ['texte' => "Sort de Dread : {$sortNom} — sans effet", 'ton' => 'info'];
+                        break;
+                    }
+                    $rupture = is_array($r['rupture_immediate'] ?? null) ? $r['rupture_immediate'] : null;
+                    $condition = (string) ($r['condition'] ?? $effet['condition'] ?? 'affecté');
+                    $lignes[] = match (true) {
+                        ! empty($r['effet_applique']) && empty($rupture['rompu']) => ['texte' => "{$heros} subit {$sortNom} — {$condition}", 'ton' => 'subit'],
+                        ! empty($r['effet_applique']) => ['texte' => "{$heros} subit {$sortNom} ({$condition})… puis s'en libère aussitôt", 'ton' => 'pare'],
+                        ! empty($r['garde_par_forge']) => ['texte' => "{$heros} — la garde absorbe {$sortNom}", 'ton' => 'pare'],
+                        default => ['texte' => "{$heros} résiste à {$sortNom}", 'ton' => 'pare'],
+                    };
                     break;
                 case 'jouer_tour':
                     // Lot E4 : les figures désignées jouent MAINTENANT, avant les héros ; chacune s'annonce par son action.

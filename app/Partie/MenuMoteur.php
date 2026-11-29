@@ -3297,7 +3297,10 @@ final class MenuMoteur
                 // tombeau, une armoire s'ouvrent — ce n'est pas du décor. Une
                 // seule fois pour le groupe : c'est un objet, pas une table de
                 // trésor. Créneau ACTION, comme la fouille de salle.
-                foreach (($actionInterdite ? [] : $this->mobilier->fouillablesAdjacents($quete->carte, $px, $py, (int) $personnage->id)) as $meuble) {
+                // ⚠ MODE CLASSIQUE (partie d'essai du lot E4, 2026-11-29) : le livret n'a pas de fouille de MEUBLE — on fouille le
+                // trésor de la SALLE, et une note dit ce que le coffre contient. La fouille de meuble du RPG y ajoutait de l'or que le
+                // livret ne donne pas, et contournait le piège d'un coffre (`coffres_pieges`, posé sur la fouille de la salle).
+                foreach (($actionInterdite || $quete->estConstruite() ? [] : $this->mobilier->fouillablesAdjacents($quete->carte, $px, $py, (int) $personnage->id)) as $meuble) {
                     $options[] = [
                         'id' => "fouiller_mobilier_{$meuble['index']}",
                         'libelle' => "Fouiller : {$meuble['nom']}",

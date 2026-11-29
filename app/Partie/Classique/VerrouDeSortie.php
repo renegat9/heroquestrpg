@@ -20,7 +20,8 @@ use App\Partie\MoteurPortes;
  * au départ dans `quetes.acces.sortie.verrou` (état durable : `deverrouillee`, en colonne, jamais en cache) :
  *  - `note` — scellée, rien qu'un héros puisse faire : seule une note l'ouvre (*Kellar's Keep* q. 10 : « magically locked
  *    and does not open until the gargoyle is dead ») ;
- *  - `cle` — passe qui porte l'objet ;
+ *  - `cle` — passe qui porte l'objet, et la porte RESTE ouverte derrière lui (`ResolveurTour`, la sortie en personne : le
+ *    premier porteur qui sort la déverrouille ; partie d'essai du lot E4, 2026-11-29 — le dernier héros restait enfermé) ;
  *  - `condition` — CHAQUE héros qui veut passer lance les dés (*Kellar's Keep* q. 9 : « When any hero except the dwarf
  *    attempts to pass through the gate, tell them to roll 2 red dice. That hero may pass through the gate only if… If the
  *    hero fails to open the gate, their turn ends ») : un succès fait passer CE héros, un échec finit son tour, la porte ne

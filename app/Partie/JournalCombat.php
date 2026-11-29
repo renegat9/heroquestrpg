@@ -115,7 +115,7 @@ final class JournalCombat
         'pieges_detectes' => true, 'portes_secretes_revelees' => true,
         // ---- Les alliés et les captifs
         'attaque_allie' => true, 'deplacement_allie' => true, 'attente_allie' => true,
-        'captif_libere' => true, 'captif_repris' => true, 'sbire_controle' => true,
+        'captif_libere' => true, 'captif_repris' => true, 'captif_perdu' => true, 'sbire_controle' => true,
         // ---- Les monstres
         'attaque_monstre' => true, 'deplacement_monstre' => true, 'repli_tireur' => true,
         'terrain_monstre' => true, 'monstre_saute_tour' => true, 'monstre_paralyse' => true,
@@ -196,6 +196,9 @@ final class JournalCombat
         // Lot E2 : les portails (First Light q. 2) — le héros, et le monstre qui les emprunte.
         'portail' => true,
         'portail_monstre' => true,
+        // Lot E4 suite (*Rise of the Dread Moon* q. 7 G) : une figure d'une espèce que le miroir laisse passer, une fois qu'un héros
+        // l'a franchi, ressort à l'autre bout (`Portails::voyageDuMonstre()`).
+        'miroir_monstre' => true,
         // Lot E2 : la fouille d'un marqueur (First Light q. 1, les éclaireurs tombés) — les effets suivent, annoncés comme une note.
         'fouille_marqueur' => true,
         // Lot E4 : un objet clé volé, reposé sur sa case par le repaire des voleurs (Frozen Horror q. 10 K), repris par un héros.
@@ -1607,6 +1610,10 @@ final class JournalCombat
                 'texte' => ($a['monstre'] ?? 'Un monstre').' passe le portail '.(int) ($a['depuis'] ?? 0).' et surgit du portail '.(int) ($a['numero'] ?? 0).' !',
                 'ton' => 'subit',
             ]],
+            'miroir_monstre' => [[
+                'texte' => ($a['monstre'] ?? 'Un monstre').' traverse le miroir et ressort de l\'autre côté !',
+                'ton' => 'subit',
+            ]],
             'labyrinthe_monstre' => [[
                 'texte' => ($a['monstre'] ?? 'Un monstre').' s\'engouffre dans le tunnel '.(int) ($a['depuis'] ?? 0).' et surgit du labyrinthe !',
                 'ton' => 'subit',
@@ -1725,6 +1732,7 @@ final class JournalCombat
             'sbire_controle' => $this->sbireControle($a),
             'captif_libere' => $this->captifLibere($a),
             'captif_repris' => $this->captifRepris($a),
+            'captif_perdu' => $this->captifPerdu($a),
             'commandement_sans_effet', 'commandement_sans_cible', 'commandement_deplacement', 'commandement_attaque' => $this->commandement($a),
             'deplacement_monstre' => $this->deplacementMonstre($a),
             'repli_tireur' => $this->repliTireur($a),
