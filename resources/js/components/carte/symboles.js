@@ -54,6 +54,9 @@ export const PIEGE_ICONES = {
     // (`severe_cold`), et la hache qui sort d'une alcôve (`carpenter`), distincte de la lame de la Lame balançoire.
     'Stalactite': 'severe_cold',
     'Hache balancière': 'carpenter',
+    // Lot E3 (2026-11-28), mode classique seul : le piège de GAZ d'un coffre (Spirit Queen q. 1, Mage du Miroir q. 7) —
+    // un nuage (`cloud`) ; il ne se pose que sur un coffre (`coffres_pieges`), l'icône sert la légende et le journal.
+    'Piège de gaz': 'cloud',
     // Wizards of Morcar (pièges magiques, 2026-10-06, lot B) — trois pièges
     // qui ne peuvent pas être découverts par la fouille ni trouvés au hasard
     // (`detectable: false`), posés par la génération de donjon elle-même

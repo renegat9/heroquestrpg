@@ -987,6 +987,12 @@
       "absent": "sans tuile (F5815 p. 6 : « The Wandering Monster trap, the Stalactite trap, and the Swinging Axe trap do not have tiles ») : symbole des cartes de quête non extrait, l'icône le remplace"
     },
     {
+      "type": "pieges",
+      "cle": "piege-de-gaz",
+      "nom_catalogue": "Piège de gaz",
+      "absent": "piège de COFFRE (G0053 q. 1 C, F7539 q. 7 B) : il ne se pose jamais sur la carte (coffres_pieges), aucune tuile ; l'icône le remplace"
+    },
+    {
       "type": "portes",
       "cle": "fermee",
       "nom_catalogue": "fermee",

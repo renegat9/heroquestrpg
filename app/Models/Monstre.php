@@ -9,6 +9,17 @@ class Monstre extends Model
 {
     protected $table = 'monstres';
 
+    /**
+     * Les figures d'auteur du lot E3 (2026-11-28) : elles ne vivent que dans une quête CONSTRUITE du mode classique, qui
+     * les pose par slug. `cout: 0` les tient hors des tirages du RPG (`MonstreSeeder`) ; cette liste les tient aussi hors
+     * de la FICHE de boîte (`CatalogueExtensions::fiches()`, lue par le MJ IA, le ⓘ et le livret), qui n'annonce que ce
+     * qu'une quête générée peut mettre en jeu — branche classique isolée. Garde-fou : `CatalogueE3FiguresTest`.
+     */
+    public const RESERVES_AU_CLASSIQUE = [
+        'Sentinelle de pierre', 'Momie arcanique', 'Voldrung', 'Vilor', 'Krag', 'Kelvinos',
+        'Guerrier du Dread d\'élite', 'Estafier ennemi', 'Arbalétrier ennemi', 'Main de sorcière',
+    ];
+
     protected $fillable = [
         'nom_base',
         'deplacement',

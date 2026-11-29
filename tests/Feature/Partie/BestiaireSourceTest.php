@@ -637,7 +637,10 @@ it('route au budget de rencontre, plutôt que d\'interdire le palier, la créatu
     // l'Assassin (cout 6) est déjà protégé depuis Rise of the Dread Moon.
     $seuil = (int) config('jeu.rencontres.seuil_cout_fort', 3);
 
+    // ⚠ `cout > 0` : une figure à cout NUL n'est jamais achetée ni errante (les figures d'auteur du classique seul, lot E3,
+    // 2026-11-28, et la Vrille). Elle ne se route donc vers aucun budget : elle n'entre pas dans cette règle.
     $endurants = Monstre::where('tier', 'base')
+        ->where('cout', '>', 0)
         ->where('pv_body', '>=', 3)
         ->where('defense', '>=', 4)
         ->get();
@@ -653,7 +656,8 @@ it('route au budget de rencontre, plutôt que d\'interdire le palier, la créatu
     // Sorcier du Dread à 8 : à surveiller, pas à figer en dur si une future
     // carte le fait basculer).
     $maxBase = (int) Monstre::where('tier', 'base')->max('cout');
-    $minSousBoss = (int) Monstre::where('tier', 'sous_boss')->min('cout');
+    // `cout > 0` pour la même raison que plus haut : un sous-boss à cout nul n'est jamais acheté, il ne borne pas le palier.
+    $minSousBoss = (int) Monstre::where('tier', 'sous_boss')->where('cout', '>', 0)->min('cout');
 
     expect($maxBase)->toBeLessThan($minSousBoss, 'les paliers se chevauchent en coût');
 });

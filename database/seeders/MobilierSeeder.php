@@ -154,6 +154,11 @@ class MobilierSeeder extends Seeder
                     ['issue' => 'piege', 'poids' => 1, 'piege' => 'Piège de Boule de Flammes'],
                 ]]],
 
+            // GLISSEMENT NON MODÉLISÉ (lot E3, 2026-11-28, *Crypt of Perpetual Darkness*) : « slide the throne one space » (G1798
+            // p. 23, PDF 12, quête 9, note C). Un meuble qui glisse d'une case pour révéler une porte secrète n'a AUCUN lecteur
+            // (`MotsClesMobilier` n'a pas de clé de glissement, `MotsClesQuete` pas de mouvement de meuble) : mécanique neuve, non
+            // ajoutée. La « chaise » de la quête 8 (salle F, « slide the chair down », G1798 p. 21, PDF 11, note F) est sans doute
+            // ce même trône, au même dessin (coussin, dossier capitonné) : elle n'a pas de ligne propre.
             // Un trône ne se fouille pas, il se dépouille : pierreries du dossier,
             // pièces oubliées sous l'assise. De l'or, ou rien.
             ['nom' => 'Trône', 'nom_anglais' => 'Throne', 'largeur' => 1, 'hauteur' => 1, 'difficulte_destruction' => 3, 'fouillable' => true, 'bloque_vue' => false,

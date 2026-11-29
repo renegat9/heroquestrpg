@@ -1088,6 +1088,63 @@ class ObjetSeeder extends Seeder
                 'boite' => 'spirit_queen', 'effet' => ['hors_marche' => true, 'protection_salle_dangereuse' => true, 'charges' => 2]],
             ['nom' => 'Anneau de Puissance de Festral', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
                 'boite' => 'horde_ogre', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // ----- Clés et objets de quête des livrets (lot E3, 2026-11-28) -----
+            // Patron de la Clé de laiton : `tresor`, `unique`, `prix_base` 0 (⚠ non trouvé : aucun prix imprimé), hors marché, et
+            // `objet_de_quete` quand la clé ne sert qu'à la quête où on la trouve. Aucune de ces lignes ne porte d'effet propre :
+            // la porte (`verrou: cle`), la remise (note `objet`), l'usage (`detruire_objet`) et le porteur (`quand.si_porte`) sont
+            // des notes de quête, jouées par le vocabulaire fermé existant. Pages : pagination imprimée des livrets.
+            //
+            // CLÉ DE CRISTAL (*Frozen Horror*, p. 6-7, tuile « Crystal Key » : « Use this magical key to open the door to the Seat
+            // of Power Room ») ; le coffre M (p. 33) la donne, la porte F (p. 31) s'ouvre avec elle. Double quête 9-10 (`QueteDouble`,
+            // deux moitiés, une seule fin) : la clé passe d'une moitié à l'autre, la purge ne tourne qu'à la fin.
+            ['nom' => 'Clé de cristal', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'horreur_des_glaces', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CLÉ D'ONYX (*Spirit Queen's Torment*, p. 17, note C : « This onyx exit door can only be opened with the onyx key »).
+            // Ses deux moitiés (note A : une gargouille vaincue révèle une moitié) ne sont PAS des objets : aucune mécanique
+            // d'assemblage n'existe. Le constructeur donne la clé entière par une note `morts` sur les deux gargouilles (proposition
+            // de modélisation, à valider par René).
+            ['nom' => "Clé d'onyx", 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'spirit_queen', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CLÉ DE CUIVRE (*Spirit Queen's Torment*, p. 23, note C : « The Orc gives the heroes the copper key, which they need
+            // for the door to area D »). Donnée par une note, elle ouvre la porte D de la même quête.
+            ['nom' => 'Clé de cuivre', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'spirit_queen', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CLÉ D'OR (*Wizards of Morcar*, p. 19, notes C et D : « a gold key that unlocks door D »). Trouvée en fouillant la salle C.
+            ['nom' => "Clé d'or", 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'wizards_of_morcar', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CLÉ D'ARGENT (*Wizards of Morcar*, p. 33, note E : « a coffer which holds a silver key »). Ouvre les portes C, qui
+            // s'ouvrent ensemble (note C), à monter par des notes `ouverture_porte`. Le cœur de Brak-Fellorn, dans le même coffre,
+            // n'est pas un objet (sa destruction par geste est une mécanique neuve).
+            ['nom' => "Clé d'argent", 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'wizards_of_morcar', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CLÉ EN OS (*The Crypt of Perpetual Darkness*, p. 15, notes E et X : « a skeletal key » dans le coffre de la reine ;
+            // la porte X « can only be opened by the skeletal key »).
+            ['nom' => 'Clé en os', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'crypte_tenebres', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CLÉ DE LA VOÛTE (*Jungles of Delthrak*, p. 23, notes D et F : « finds the vault key, which is needed to open the door
+            // at F » ; F : « (no action required) »). L'ouverture par simple adjacence n'est pas un `verrou: cle`, qui demande une
+            // action : la porte F est un verrou `note`, ouvert par une note `entree` que `si_porte` garde sur la case voisine.
+            ['nom' => 'Clé de la voûte', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'jungles_delthrak', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // TROUSSEAU DE CLÉS (*Rise of the Dread Moon*, p. 21, quête 4 : « Each key ring can be used once to unlock a door marked
+            // with X ») ; pris aux gardes et aux cultistes vaincus. Usage unique : une note `ouverture_porte` → `detruire_objet`.
+            ['nom' => 'Trousseau de clés', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'dread_moon', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // AMULETTE ÉTOILÉE (*Rise of the Dread Moon*, p. 21 : « The amulet can be used in the next quest » ; p. 23, porte D :
+            // « Only the star-shaped amulet from the previous quest will open it »). Elle PASSE d'une quête à l'autre : pas de
+            // `objet_de_quete`.
+            ['nom' => 'Amulette étoilée', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'dread_moon', 'effet' => ['hors_marche' => true]],
+            // CHARME LUNAIRE (*Rise of the Dread Moon*, p. 5 : « Heroes collect Lunar Charms as the quests progress » ; p. 25 et 27,
+            // les quêtes suivantes en donnent et en réclament). Collecté d'une quête à l'autre : pas de `objet_de_quete`. Son lecteur
+            // est `quand.si_porte`, tenu par `NotesDeQuete::conditionRemplie()`.
+            ['nom' => 'Charme lunaire', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'dread_moon', 'effet' => ['hors_marche' => true]],
+            // CARTE DE GLORDRIN (*First Light*, quête 4, note G, page 17 : « You find a secret compartment in the desk. Within is the
+            // Map of Glordrin »). La quête 5 la fait servir (page 19 : « The architect's chart will lead you straight to the secret
+            // doors ») : elle traverse la quête, donc pas de `objet_de_quete`. Sa note de la quête 5 n'est pas relue (texte OCR).
+            ['nom' => 'Carte de Glordrin', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'first_light', 'effet' => ['hors_marche' => true]],
             ['nom' => 'Potion de soin mineur', 'categorie' => 'consommable', 'prix_base' => 200, 'emplacement' => 'consommable',
                 'effet' => ['soin_pv_body' => 2, 'cible' => 'heros_adjacent']],
             ['nom' => 'Potion de vitesse', 'categorie' => 'consommable', 'prix_base' => 200, 'emplacement' => 'consommable',

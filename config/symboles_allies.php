@@ -52,6 +52,9 @@ return [
     // Cherchés dans les 21 livrets le 2026-10-31 : légendes des cartes de quête, planches « Design Your Own », listes de
     // composants. Un allié qui n'y paraît qu'en PHOTO de figurine n'a pas de jeton dessiné.
     'absents' => [
+        // Lot E3 (classique seul, 2026-11-28) : le captif Revelroot a une TUILE dans le livret (note A, F9907 PDF 11), pas
+        // encore extraite — « à reprendre », pas un jeton absent.
+        'Revelroot' => 'à reprendre : « Use Revelroot\'s tile to represent them on the board » (Jungles of Delthrak, F9907 PDF 11, note A) ; la tuile n\'est pas encore extraite.',
         'Ogre mercenaire' => '« Ogre Mercenaries » (Against the Ogre Horde, F9528 PDF 8) : une règle de recrutement, sans figurine nommée ; aucune légende de carte ni planche ne le dessine',
         'Loup' => '« Wolf » (Against the Ogre Horde) : seulement en photo de figurine, dans la liste des composants (F9528 PDF 3) ; aucune légende de carte ni planche ne le dessine en jeton',
         'Croc-sabre' => '« Saberfang Ally » (Jungles of Delthrak) : seulement en photo de figurine, dans la liste des composants (F9907 PDF 2) ; aucune légende de carte ni planche ne le dessine en jeton',

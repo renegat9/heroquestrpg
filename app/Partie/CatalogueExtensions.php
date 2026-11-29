@@ -29,7 +29,9 @@ final class CatalogueExtensions
     {
         $formesSuivantes = Monstre::nomsDeFormeSuivante();
         $monstres = Monstre::query()->orderBy('id')->get()
-            ->reject(fn (Monstre $m) => in_array($m->nom_base, $formesSuivantes, true));
+            ->reject(fn (Monstre $m) => in_array($m->nom_base, $formesSuivantes, true))
+            // Figures d'auteur du classique (lot E3) : jamais tirées par une quête générée, donc jamais annoncées.
+            ->reject(fn (Monstre $m) => in_array($m->nom_base, Monstre::RESERVES_AU_CLASSIQUE, true));
 
         $fiches = [];
         foreach (DemarreurQuete::BOITES_THEMATIQUES as $boite) {

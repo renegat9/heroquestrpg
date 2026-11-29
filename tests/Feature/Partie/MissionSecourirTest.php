@@ -385,7 +385,10 @@ it('mode_captif est déclaré pour chaque profil de captif, sans valeur décorat
         'Sir Ragnar (livret de base)',
         // 2026-11-27 : les orques alliés de Spirit Queen's Torment, mode classique seulement eux aussi.
         'Sigill', 'Udren',
+        // 2026-11-28 (lot E3) : Revelroot, captif de Jungles of Delthrak (quête 5), mode classique seulement.
+        'Revelroot',
     ])
+        ->and($profils['Revelroot']->mode_captif)->toBe('figurine')
         ->and($profils['Gothar']->mode_captif)->toBe('figurine')
         ->and($profils['Le Prospecteur']->mode_captif)->toBe('escorte')
         ->and($profils['Princesse Millandriel']->mode_captif)->toBe('escorte')

@@ -14,6 +14,9 @@ class MonstreSeeder extends Seeder
 {
     public function run(): void
     {
+        // Les profils des mercenaires : un ennemi qui en reprend un LIT ses valeurs (`MercenaireSeeder::profils()`), jamais une copie.
+        $mercenaires = collect(MercenaireSeeder::profils())->keyBy('nom');
+
         // ----- Bestiaire de base : les 8 CARTES MONSTRE -----
         //
         // Aligné le 2026-08-09 sur `sjeng-monsters.pdf` (Ye Olde Inn), PUIS
@@ -1352,6 +1355,92 @@ class MonstreSeeder extends Seeder
                 'tier' => 'boss', 'boite' => 'spirit_queen', 'cout' => 14,
                 'capacites' => ['double_sort', 'sorts_uniques'], 'sorts_dread' => [],
                 'archetype_lanceur' => 'nelath_reine_des_esprits'],
+
+            // ================= FIGURES DU CLASSIQUE SEUL (lot E3, 2026-11-28) =================
+            //
+            // Des figures d'auteur : elles ne vivent que dans une quête CONSTRUITE, qui les pose par slug. Le RPG ne doit
+            // jamais les tirer. Deux lectures existantes le garantissent, sans toucher à `DemarreurQuete` :
+            //  - `cout: 0` : la masse, les forts et l'errant ne tirent que `cout > 0` (`acheterMonstres()`,
+            //    `MonstreErrant::deLaQuete()`). Même convention que la Vrille, « ne s'achète jamais » ;
+            //  - aucun pool de rencontre finale ne les nomme (`GabaritQueteSeeder`) ; le repli du boss trie par `cout`
+            //    décroissant et ne les atteint qu'après les figures achetables de la boîte de base, toujours présentes.
+            // Leur `boite` est celle du livret qui les imprime : la provenance reste vraie.
+            // ⚠ Écart assumé et signalé : la FICHE de la boîte (`CatalogueExtensions::fiches()`) les nomme encore parmi ses
+            // créatures, parce qu'elle ne lit ni `cout` ni réserve. Ce n'est pas un tirage ; le correctif (filtrer `cout > 0`
+            // dans la fiche) se décide hors de ce fichier.
+            //
+            // Stats LUES sur le livret, page citée. Les deux mercenaires ennemis reprennent la TABLE des mercenaires :
+            // « Whenever a Mercenary is shown on a quest map, it should be considered a monster controlled by Zargon »
+            // (F5815 PDF 6, §13) — `MercenaireSeeder::profils()`, jamais recopié.
+
+            // STONE SENTRY (F9907 PDF 12, p. 23, quête 6) : Move 6 · Attack 3 dés à distance, 1 au contact · Defend 2 · Body 2 ·
+            // Mind 0. Archer, comme l'Archer elfe.
+            ['nom_base' => 'Sentinelle de pierre', 'deplacement' => 6, 'attaque' => 1, 'portee' => 'distance', 'attaque_distance' => 3,
+                'defense' => 2, 'pv_body' => 2, 'pv_mind' => 0, 'tier' => 'base', 'boite' => 'jungles_delthrak', 'cout' => 0,
+                'capacites' => [], 'sorts_dread' => []],
+
+            // MOMIE ARCANIQUE (F9907 PDF 15, p. 29, quête 9) : Move 6 · Attack 4 · Defend 4 · Body 4 · Mind 0. « Each Arcane Mummy
+            // knows the following Dread spells: Channel Dread, Creeping Grasp, and Ball of Flame » : trois sorts de palier `base`,
+            // donc sans `repertoire_complet`. Mind 0 : immunisée aux sorts mentaux.
+            ['nom_base' => 'Momie arcanique', 'deplacement' => 6, 'attaque' => 4, 'defense' => 4, 'pv_body' => 4, 'pv_mind' => 0,
+                'tier' => 'base', 'boite' => 'jungles_delthrak', 'cout' => 0, 'capacites' => [], 'sorts_dread' => [],
+                'archetype_lanceur' => 'momie_arcanique'],
+
+            // VOLDRUNG (F9907 PDF 10, p. 19, quête 3, note C) : « Voldrung is a Dread Warrior and knows the following Dread spells:
+            // Creeping Grasp, Fear, Lightning Bolt, and Summon Undead ». Le livret renvoie à la fiche du Dread Warrior : ce sont les
+            // valeurs de la carte (`$guerrierDuChaos`, comme Borokk et Gragor). Répertoire ENTIER → `repertoire_complet`
+            // (Summon Undead est de palier boss ; Gragor en est le précédent).
+            [...$guerrierDuChaos, 'nom_base' => 'Voldrung', 'tier' => 'sous_boss', 'boite' => 'jungles_delthrak', 'cout' => 0,
+                'capacites' => ['repertoire_complet'], 'sorts_dread' => [], 'archetype_lanceur' => 'voldrung'],
+
+            // VILOR, « the Dread Warlock » (F5815 PDF 12, p. 23, quête 5, note G) : Move 8 · Attack 4 · Defend 3 · Body 4 · Mind 5.
+            // « Vilor knows the following Dread spells: Chill, Ice Storm, Lightning Bolt, Sleep, and Tempest » : répertoire ENTIER
+            // (Ice Storm est de palier boss) → `repertoire_complet`, comme Kessandria et Gragor.
+            ['nom_base' => 'Vilor', 'deplacement' => 8, 'attaque' => 4, 'defense' => 3, 'pv_body' => 4, 'pv_mind' => 5,
+                'tier' => 'sous_boss', 'boite' => 'horreur_des_glaces', 'cout' => 0,
+                'capacites' => ['repertoire_complet'], 'sorts_dread' => [], 'archetype_lanceur' => 'vilor'],
+
+            // KRAG, « a Dread Warrior named Krag » (F5815 PDF 9, p. 17, quête 2, note E) : Move 7 · Attack 5 · Defend 5 · Body 4 ·
+            // Mind 3 — « Their stats are as follows ». Aucun sort. Le lieutenant qu'il faut abattre dans sa salle.
+            ['nom_base' => 'Krag', 'deplacement' => 7, 'attaque' => 5, 'defense' => 5, 'pv_body' => 4, 'pv_mind' => 3,
+                'tier' => 'sous_boss', 'boite' => 'horreur_des_glaces', 'cout' => 0, 'capacites' => [], 'sorts_dread' => []],
+
+            // KELVINOS, le barbare devenu mort-vivant (F5815 PDF 14, p. 27, quête 7, note C) : Move 5 · Attack 4 · Defend 4 ·
+            // Body 4 · Mind 0 — « His stats are as follows ». Mind 0 : un mort-vivant, immunisé aux sorts mentaux.
+            ['nom_base' => 'Kelvinos', 'deplacement' => 5, 'attaque' => 4, 'defense' => 4, 'pv_body' => 4, 'pv_mind' => 0,
+                'tier' => 'sous_boss', 'boite' => 'horreur_des_glaces', 'cout' => 0, 'capacites' => [], 'sorts_dread' => []],
+
+            // GUERRIER DU DREAD D'ÉLITE, l'« Elite Dread Warrior » de Zanrath (G1504 PDF 13, p. 25, quête 3, errant) : Move 7 ·
+            // Attack 5 · Defend 5 · Body 3 · Mind 3 — « Their stats are as follows » (lu sur le texte, pas sur le tableau image).
+            ['nom_base' => 'Guerrier du Dread d\'élite', 'deplacement' => 7, 'attaque' => 5, 'defense' => 5, 'pv_body' => 3, 'pv_mind' => 3,
+                'tier' => 'base', 'boite' => 'wizards_of_morcar', 'cout' => 0, 'capacites' => [], 'sorts_dread' => []],
+
+            // ESTAFIER ENNEMI, le « Mercenary Swordsman » errant (G1504 PDF 9-10, quêtes 1-2). Valeurs LUES sur la table des
+            // mercenaires (carte du livret G1504 PDF 5 et tableau F5815 PDF 19 : Swordsman, 100 po, 5 / 4 / 5 / 2 / 2).
+            ['nom_base' => 'Estafier ennemi', 'deplacement' => $mercenaires['Estafier']['deplacement'], 'attaque' => $mercenaires['Estafier']['attaque'],
+                'defense' => $mercenaires['Estafier']['defense'], 'pv_body' => $mercenaires['Estafier']['pv_body'],
+                'pv_mind' => $mercenaires['Estafier']['pv_mind'], 'tier' => 'base', 'boite' => 'wizards_of_morcar', 'cout' => 0,
+                'capacites' => [], 'sorts_dread' => []],
+
+            // ARBALÉTRIER ENNEMI, le « evil Crossbowman » (F5815 PDF 8, p. 15, quête 1, note B ; règle PDF 6). Valeurs de la table des
+            // mercenaires : Move 6 · Attack 3 · Defend 3 · Body 2 · Mind 2, tir à distance de 3 dés, épée large au contact.
+            // ⚠ « does not move but fires … once during each of Zargon's turns » : c'est la QUÊTE qui le pose IMMOBILE — le
+            // constructeur donne `deplacement: 0` à la pose, pas le catalogue. La reddition (« surrenders immediately ») est
+            // l'auteur `se_rend`, à la pose.
+            ['nom_base' => 'Arbalétrier ennemi', 'deplacement' => $mercenaires['Arbalétrier']['deplacement'],
+                'attaque' => $mercenaires['Arbalétrier']['attaque'], 'portee' => 'distance',
+                'attaque_distance' => $mercenaires['Arbalétrier']['attaque_distance'], 'defense' => $mercenaires['Arbalétrier']['defense'],
+                'pv_body' => $mercenaires['Arbalétrier']['pv_body'], 'pv_mind' => $mercenaires['Arbalétrier']['pv_mind'],
+                'tier' => 'base', 'boite' => 'horreur_des_glaces', 'cout' => 0, 'capacites' => [], 'sorts_dread' => []],
+
+            // MAIN DE SORCIÈRE, « Witch Hand » (FL PDF 11, q. 4 F, et PDF 16, q. 7 : « MOVEMENT 8 · ATTACK 4 dice · DEFEND 4 dice ·
+            // BODY 4 · MIND 3 »). Les deux blocs du livret concordent. Ses sorts changent d'une quête à l'autre (q. 7 : Lightning
+            // Bolt ; q. 9 : Command, Ball of Flame, Tempest) : l'auteur les pose, pas la fiche. « The undead in this room may pass
+            // through walls » : `traverse_murs`, capacité d'auteur (`CAPACITES_DE_PROFIL`), posée à la pose.
+            // ⚠ La Main de la quête 9 (FL PDF 18, p. 29) a d'AUTRES chiffres — Move 8 · Attack 5 · Defend 5 · Body 5 · Mind 3 — et
+            // « may cast two spells on her turn » : c'est un profil d'auteur à la pose, non une seconde fiche.
+            ['nom_base' => 'Main de sorcière', 'deplacement' => 8, 'attaque' => 4, 'defense' => 4, 'pv_body' => 4, 'pv_mind' => 3,
+                'tier' => 'base', 'boite' => 'first_light', 'cout' => 0, 'capacites' => [], 'sorts_dread' => []],
         ];
 
         foreach ($monstres as $monstre) {

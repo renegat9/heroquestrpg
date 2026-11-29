@@ -1989,6 +1989,11 @@ final class ValidationCampagne
             }
             // Lot E2 : la ZONE d'une lame balançoire (F9528 p. 4 : « slicing any heroes on one of the squares marked with a white
             // or red blade symbol ») — exigée pour un piège à zone (`effet.zone_lames`), refusée pour les autres.
+            // Lot E3 : un piège de COFFRE (`declencheur: ouverture_tresor`) ne se pose jamais au sol — il s'y comporterait comme
+            // une fosse. Il se pose par `coffres_pieges` (le pendant du refus inverse, plus bas).
+            if ($couche === 'pieges' && data_get($this->catalogue->index('pieges')[$slug]->effet, 'declencheur') === 'ouverture_tresor') {
+                $this->refuser(self::chemin($position, 'slug'), self::VALEUR_INVALIDE, "« {$slug} » est un piège de coffre : il se pose par coffres_pieges, pas au sol");
+            }
             if ($couche === 'pieges') {
                 $aZone = data_get($this->catalogue->index('pieges')[$slug]->effet, 'zone_lames') !== null;
                 if ($aZone && ! array_key_exists('zone', $pose)) {

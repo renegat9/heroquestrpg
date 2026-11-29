@@ -130,6 +130,11 @@ it('remplit un POOL d\'archétypes dans chaque gabarit à rencontre finale', fun
         // (remplacée par Magrian dans « Confrontation finale »), a été retirée du catalogue sur décision de René.
         $retiresParDecision = [];
 
+        // ⚠ Une figure que le RPG ne tire JAMAIS (cout 0 : ni achetée, ni errante, ni en rencontre finale) n'est pas une donnée
+        // morte : c'est sa définition. Les figures d'auteur du classique seul (lot E3, 2026-11-28) portent ce cout, comme la
+        // Vrille de Jungles. `CatalogueE3FiguresTest` prouve qu'aucun tirage ne les rend.
+        $jamaisTirees = Monstre::where('cout', 0)->pluck('nom_base')->all();
+
         // ⚠ Une PHASE qui n'est pas la première d'une chaîne a aussi le droit
         // d'être inatteignable À L'ACHAT (chantier monstre à phases,
         // 2026-10-04) : Gruzbella Déterminée/Imprudente, Spawn of the Pit
@@ -154,7 +159,7 @@ it('remplit un POOL d\'archétypes dans chaque gabarit à rencontre finale', fun
         $orphelins = Monstre::where('tier', $tier)->pluck('nom_base')
             ->reject(fn ($n) => in_array($n, $atteignables, true) || in_array($n, $desactivees, true)
                 || in_array($n, $phasesSuivantes, true) || in_array($n, $formesDePioche, true)
-                || in_array($n, $retiresParDecision, true))
+                || in_array($n, $retiresParDecision, true) || in_array($n, $jamaisTirees, true))
             ->values()->all();
 
         expect($orphelins)->toBe([],

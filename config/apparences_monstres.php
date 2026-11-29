@@ -73,6 +73,11 @@ return [
     'Ogre champion' => 'un ogre champion', // F9528 p19, légende « Ogre Champion »
     'Ogre commandant' => 'un ogre commandant', // F9528 p19, légende « Ogre Commander »
     'Seigneur ogre' => 'un seigneur ogre', // F9528 p19, légende « Ogre Lord »
+    // Lot E3 (figures du classique seul, 2026-11-28) : les sous-boss nommés par leur quête, sans aucun chiffre dans l'apparence.
+    'Voldrung' => 'un guerrier du Chaos corrompu, armure noircie et regard de braise', // F9907 PDF 10, « Voldrung is a Dread Warrior »
+    'Vilor' => 'un sorcier du Dread aux cheveux de givre, une crosse de glace à la main', // F5815 PDF 12, « the Dread Warlock, Vilor »
+    'Krag' => 'un guerrier du Dread massif, armure de givre et regard vide', // F5815 PDF 9, « the Dread Warrior Krag »
+    'Kelvinos' => 'un barbare mort-vivant, peau bleuie et armure rouillée', // F5815 PDF 14, « the Barbarian hero Kelvinos is now a monster »
     'Doralf' => 'un ogre, combattant de fosse féroce', // F9528 p23, « a ferocious ogre pit fighter called Doralf »
     'Gruzbella Hammerhand' => 'un ogre', // F9528 p23, « an ogre by the name of Gruzbella Hammerhand »
     'Gruzbella Déterminée' => 'un ogre', // F9528 p25, « Adopt the statistics of Gruzbella Hammerhand » : même figurine

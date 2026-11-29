@@ -169,6 +169,17 @@ return [
 
     // Monstres sans jeton : une raison par nom, lue par SymbolesMonstresTest.
     'absents' => [
+        // Lot E3 (figures du classique seul, 2026-11-28) : aucun jeton extrait. Chaque raison dit ce qui manque.
+        'Sentinelle de pierre' => 'pas de jeton extrait : la figure vient de la note de quête (F9907 PDF 12), sans planche lue.',
+        'Momie arcanique' => 'pas de jeton extrait : la figure vient de la note de quête (F9907 PDF 15), sans planche lue.',
+        'Voldrung' => 'pas de jeton extrait : nommé par sa note de quête (F9907 PDF 10), sans planche lue.',
+        'Vilor' => 'pas de jeton extrait : nommé par sa note de quête (F5815 PDF 12), sans planche lue.',
+        'Krag' => 'pas de jeton extrait : nommé par sa note de quête (F5815 PDF 9), sans planche lue.',
+        'Kelvinos' => 'pas de jeton extrait : la figure de la note C (F5815 PDF 14) est un Barbarian « ou toute autre figurine ».',
+        'Guerrier du Dread d\'élite' => 'pas de jeton extrait : figure errante de Morcar (G1504 PDF 13), sans planche lue.',
+        'Estafier ennemi' => 'à reprendre : le Swordsman a un jeton sur la planche « Design Your Own » de G1504 (PDF 22), non extrait.',
+        'Arbalétrier ennemi' => 'à reprendre : le Crossbowman a un jeton sur la planche « Design Your Own » de G1504 (PDF 22), non extrait.',
+        'Main de sorcière' => 'pas de jeton extrait : la figure est dessinée sur la carte de quête (FL PDF 11), sans jeton lu.',
         // ⚠ À TRANCHER (René) : la carte ou le texte leur donne un jeton OVALE — une figure de deux cases — alors que le
         // catalogue les pose sur une case. L'emprise suit le jeton (`docs/regles/bestiaire-et-rencontres.md`) : sans décision,
         // ni ovale ni emprise. (Doralf, les trois Gruzbella, Demonspider et Demonape ont tranché le 2026-10-31 : 1×2, dans `cles`.)

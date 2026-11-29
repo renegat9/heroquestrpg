@@ -90,7 +90,7 @@ final class MoteurPieges
      * Les pièges des livrets que SEUL le mode classique pose (une campagne construite les nomme) : le donjon généré du
      * mode RPG ne les tire jamais (`AssembleurCarte::piegesDeSol()`) — rien du classique ne touche le RPG ni l'arène.
      */
-    public const RESERVES_AU_CLASSIQUE = ['Stalactite', 'Hache balancière'];
+    public const RESERVES_AU_CLASSIQUE = ['Stalactite', 'Hache balancière', 'Piège de gaz'];
 
     /**
      * MARE D'ACIDE déclenchée (*Acid Pool Trap*, The Crypt of Perpetual Darkness, G1798 p. 5) : « The acid

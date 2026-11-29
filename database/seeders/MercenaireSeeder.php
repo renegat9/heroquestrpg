@@ -45,7 +45,14 @@ use Illuminate\Database\Seeder;
  */
 class MercenaireSeeder extends Seeder
 {
-    public function run(): void
+    /**
+     * Les profils de la table, lus par `MonstreSeeder` : un MONSTRE ennemi qui reprend un mercenaire (l'Estafier, l'Arbalétrier
+     * du livret, F5815 PDF 6 §13 : « a Mercenary shown on a quest map … a monster controlled by Zargon ») lit ses valeurs ici,
+     * jamais une copie à la main.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function profils(): array
     {
         // Les CINQ alliés OFFICIELS (© 2023 Hasbro), numérisés par René le
         // 2026-08-11 — reference/01_personnages.md §4quater. Ils remplacent les
@@ -201,7 +208,22 @@ class MercenaireSeeder extends Seeder
                 'deplacement' => 8, 'attaque' => 3, 'defense' => 2, 'pv_body' => 1, 'pv_mind' => 2, 'prix' => 0,
                 'animal' => false, 'octroi_seul' => true, 'captif' => true, 'mode_captif' => 'figurine',
                 'description' => 'Une orque, garde devenue cuisinière forcée des gobelins et cachée parmi eux : à reconnaître avant qu\'elle ne tombe.'],
+            // ---- REVELROOT, homme-plante captif de *Jungles of Delthrak* (F9907 PDF 11, p. 21, quête 5 « Rescue Revelroot! ») —
+            // « Movement 8 · Attack 0 dice · Defend 3 dice · Body 2 · Mind 1 » (texte du livret). Note A : « Revelroot will move
+            // after a designated hero's turn and be controlled by that hero » : c'est le captif de l'Escorte (`etat: captif`,
+            // libéré, allié qui joue juste après son libérateur). Classique seul : `Mercenaire::RESERVES_AU_CLASSIQUE`.
+            ['nom' => 'Revelroot', 'type' => 'captif_revelroot',
+                'deplacement' => 8, 'attaque' => 0, 'defense' => 3, 'pv_body' => 2, 'pv_mind' => 1, 'prix' => 0,
+                'animal' => false, 'octroi_seul' => true, 'captif' => true, 'mode_captif' => 'figurine',
+                'description' => 'Un homme-plante captif, retenu par les racines de la jungle : il suit le héros qui le libère.'],
         ];
+
+        return $mercenaires;
+    }
+
+    public function run(): void
+    {
+        $mercenaires = self::profils();
 
         // Purge des trois inventés : `updateOrCreate` seul les laisserait en
         // base à côté des officiels, et le marché en proposerait huit.

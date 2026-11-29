@@ -115,6 +115,17 @@ return [
 
     // Archétype (Monstre.nom_base) → profil de voix.
     'archetypes' => [
+        // Lot E3 (figures du classique seul, 2026-11-28) : chaque monstre du catalogue a une voix (`BarksArchetypesTest`).
+        'Sentinelle de pierre' => 'mort_vivant',
+        'Momie arcanique' => 'mort_vivant',
+        'Voldrung' => 'demon',
+        'Vilor' => 'sorcier',
+        'Krag' => 'demon',
+        'Kelvinos' => 'mort_vivant',
+        'Guerrier du Dread d\'élite' => 'demon',
+        'Estafier ennemi' => 'brute',
+        'Arbalétrier ennemi' => 'brute',
+        'Main de sorcière' => 'sorcier',
         'Gobelin' => 'gobelin',
         'Orque' => 'brute',
         'Fimir' => 'brute',

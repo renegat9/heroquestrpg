@@ -501,4 +501,41 @@ return [
         ],
     ],
 
+    // ------------------------------------------------------------------
+    // Lot E3 (classique seul, 2026-11-28) — les figures de livret à sorts, lues sur le texte de leur quête.
+    // ------------------------------------------------------------------
+
+    // « Each Arcane Mummy knows the following Dread spells: Channel Dread, Creeping Grasp, and Ball of Flame » (F9907 PDF 15).
+    'momie_arcanique' => [
+        'porteur' => 'Momie arcanique',
+        'sorts' => [
+            'Canaliser l\'Effroi',
+            'Étreinte des Ronces',
+            'Boule de Flammes',
+        ],
+    ],
+
+    // « Voldrung … knows the following Dread spells: Creeping Grasp, Fear, Lightning Bolt, and Summon Undead » (F9907 PDF 10).
+    'voldrung' => [
+        'porteur' => 'Voldrung',
+        'sorts' => [
+            'Étreinte des Ronces',
+            'Frayeur',
+            'Éclair de Chaos',
+            'Invocation de morts-vivants',
+        ],
+    ],
+
+    // « Vilor knows the following Dread spells: Chill, Ice Storm, Lightning Bolt, Sleep, and Tempest » (F5815 PDF 12).
+    'vilor' => [
+        'porteur' => 'Vilor',
+        'sorts' => [
+            'Morsure de Froid',
+            'Tempête de Glace',
+            'Éclair de Chaos',
+            'Sommeil',
+            'Tourmente',
+        ],
+    ],
+
 ];

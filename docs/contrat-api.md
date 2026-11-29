@@ -7506,6 +7506,32 @@ ces objets ne s'activent pas de toute la quête (`MoteurCharges::utilisable()`, 
   moteur de l'Oracle du RPG, tel quel (`MoteurOracle` : colonnes du héros, révélation d'une salle ou relance, marque de Zargon,
   levée à 800 po au marché).
 
+### Le catalogue des extensions (lot E3, 2026-11-28)
+
+Aucune forme de payload ne change : `GET /constructeur/catalogues` (et l'outil MCP `catalogues`) publie des slugs de plus.
+Tout est réservé au mode classique.
+- **Objets** (`objets`, `tresor`, `rarete: unique`, `prix_base: 0` faute de prix imprimé, `hors_marche`) — neuf clés :
+  `cle-de-cristal`, `cle-donyx`, `cle-de-cuivre`, `cle-dor`, `cle-dargent`, `cle-en-os`, `cle-de-la-voute`,
+  `trousseau-de-cles` (usage unique : note `ouverture_porte` → `detruire_objet`), toutes `objet_de_quete` (retirées du
+  sac en fin de quête) ; et trois objets qui TRAVERSENT les quêtes (sans `objet_de_quete`) : `amulette-etoilee`,
+  `charme-lunaire`, `carte-de-glordrin` (lus par `quand.si_porte`). `Str::slug` retire l'apostrophe : « Clé d'or » →
+  `cle-dor`. Une porte qui s'ouvre « à l'adjacence » avec une clé (clé de la voûte) se pose en verrou `note` + note
+  `entree` + `si_porte`, pas en verrou `cle`.
+- **Figures** (`monstres`, `cout: 0` — jamais tirées par une quête générée — et `Monstre::RESERVES_AU_CLASSIQUE` — jamais
+  annoncées par la fiche de boîte, `CatalogueExtensions::fiches()`) : `sentinelle-de-pierre`, `momie-arcanique`,
+  `voldrung`, `vilor`, `krag`, `kelvinos`, `guerrier-du-dread-delite`, `estafier-ennemi` et `arbaletrier-ennemi` (valeurs
+  LUES sur la carte du mercenaire, `MercenaireSeeder::profils()` ; l'arbalétrier se pose `deplacement: 0` avec `se_rend`),
+  `main-de-sorciere`. Captif `revelroot` (`captifs`, `Mercenaire::RESERVES_AU_CLASSIQUE`).
+- **Pièges** : `piege-de-gaz` (`declencheur: ouverture_tresor`, `MoteurPieges::RESERVES_AU_CLASSIQUE`), posé par
+  `coffres_pieges` (`degats: 1, toute_la_salle: true`, ou `degats: 2` pour le seul fouilleur). Un piège de coffre posé au
+  SOL est refusé (`valeur_invalide` sur `pieges[i].slug`), comme un piège de sol posé sur un coffre.
+- **Écartés, écrits** (le retrait est un choix nommé, CLAUDE.md) : les éléments dont le livret ne donne pas la
+  source (Skutter Rat, Bruisers, Death's Chosen, Gor-Lethim Kar, Thief, Stranger, serviteurs elfes, Esprit de Forgrin,
+  Potion of Warmth, Épée souveraine, Livre doré, nom de la clé de la planque) ; ceux qui demandent une mécanique neuve
+  (lot suivant : glissement de meuble — bureau, chaise, trône —, piège de Sommeil, piège de porte, chausse-trappes qui
+  arrêtent sans dégât, portes-miroirs au Charme lunaire, geste exigeant un objet porté, réveil du Gardien du réservoir
+  à l'entrée d'un héros, allié qui marche à deux dés — Vander —, morsure du loup-garou, salle fusionnée).
+
 ### Pièges de quête — introuvables, indésarmables (lot K5d, 2026-11-16)
 
 Plan §2.3 R6 : une quête peut dire qu'UN piège ne se trouve pas en fouillant, ou ne se désamorce pas — ce que le

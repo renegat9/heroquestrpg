@@ -356,6 +356,20 @@ class PiegeSeeder extends Seeder
             ['nom' => 'Hache balancière', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'persistant',
                 'boite' => 'horreur_des_glaces',
                 'effet' => ['des_combat' => 2, 'reste_arme' => true]],
+
+            // ===== Piège de GAZ sur un coffre (lot E3, 2026-11-28) — mode classique seulement (`MoteurPieges::RESERVES_AU_CLASSIQUE`) =====
+            // « poisonous gas trap » ; « each hero in the room loses 1 Body Point » (*Spirit Queen's Torment* p. 7, PDF 4, quête 1,
+            // note C ; *Mage of the Mirror* p. 27, PDF 14, quête 7, note B).
+            // ÉPHÉMÈRE comme le Piège de coffre (`declencheur: ouverture_tresor`) : la quête le pose dans `coffres_pieges`, et
+            // c'est `coffres_pieges[].toute_la_salle` qui fait porter les dégâts à chaque héros de la salle
+            // (`App\Partie\Classique\CoffresPieges::declencher()`). Le montant de la quête, lui, est `coffres_pieges[].degats`.
+            // `degats_pv_body: 1` n'est que le montant du livret, lu quand la quête n'en écrit pas (`declencherEphemere()`).
+            // ⚠ Une AUTRE forme existe, « they lose 2 Body Points » pour UN seul héros (*Against the Ogre Horde* p. 37, PDF 37,
+            // quête 9, note C) : elle s'écrit `degats: 2` sans `toute_la_salle` — la ligne du catalogue ne la décide pas.
+            // ⚠ « The chest is empty. No treasure can be found in this room. » : c'est la note de fouille de la quête qui le dit
+            // (`fouille_tresor`), pas ce piège.
+            ['nom' => 'Piège de gaz', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'unique',
+                'effet' => ['declencheur' => 'ouverture_tresor', 'degats_pv_body' => 1]],
         ];
 
         foreach ($pieges as $piege) {
