@@ -2374,6 +2374,23 @@ final class MoteurDread
         $sort = SortDread::query()->where('nom', $nomSort)->first()
             ?? throw new \LogicException("Piège « {$nomPiege} » : le sort de Dread « {$nomSort} » est absent du catalogue.");
 
+        // LOT E4 — un sort de CONTRÔLE à rupture par Mind (le Sommeil du coffre, *Spirit Queen's Torment* p. 7) : une victime par
+        // appel, une ligne `resultats[]` de la même forme que celle d'un sort de monstre. La salle entière est la boucle de
+        // l'appelant (`CoffresPieges::declencher()`, `sort_cibles`). Tout autre contrôle reste refusé, nommé.
+        if ($sort->type === Mot::TYPE_CONTROLE) {
+            if (data_get($sort->effet, 'resistance') !== Mot::RESISTANCE_RUPTURE_PAR_MIND) {
+                throw new \LogicException("Piège « {$nomPiege} » : « {$nomSort} » est un sort de contrôle sans rupture par Mind, et aucun piège ne le lance aujourd'hui.");
+            }
+
+            return [
+                'type' => 'sort_dread',
+                'sort' => $sort->nom,
+                'condition' => (string) data_get($sort->effet, 'condition_appliquee', 'Étourdi'),
+                'lanceur' => ['nom' => 'Le piège'],
+                'resultats' => [$this->controlerHerosDePiege($sort, $cible, $nomPiege)],
+            ];
+        }
+
         if ($sort->type !== Mot::TYPE_DEGATS) {
             throw new \LogicException("Piège « {$nomPiege} » : « {$nomSort} » n'est pas un sort de dégâts, et aucun piège ne le lance aujourd'hui.");
         }
@@ -2386,6 +2403,60 @@ final class MoteurDread
                 $this->frapperHerosDeSort($quete, null, $sort, $cible, data_get($sort->effet, 'type_degat')),
             ],
         ];
+    }
+
+    /**
+     * UN HÉROS SOUS UN SORT DE CONTRÔLE LANCÉ PAR UN PIÈGE (lot E4) — l'ordre de `sortDreadControle()` pour une victime, sans
+     * lanceur : contresort, garde de la Forge du Nain, condition posée (sans compteur : la sortie est une rupture), rupture
+     * tentée sur-le-champ (`tenterRuptureHeros()`). Pas de réflet (le Bâton Ancien n'a aucun lanceur à qui renvoyer le sort),
+     * pas de jet à la pose (`RESISTANCE_RUPTURE_PAR_MIND` : le sort prend). ⚠ Copie délibérée de l'ordre, à fusionner si le
+     * contrôle d'un héros se généralise : `sortDreadControle()` reste le live des monstres (RPG, arène) et n'est pas touché.
+     *
+     * @return array<string, mixed>  une ligne de `resultats` : `cible`, `contresort`?, `garde_par_forge`?, `effet_applique`, `condition`, `rupture_immediate`
+     */
+    private function controlerHerosDePiege(SortDread $sort, EtatPersonnageQuete $cible, string $nomPiege): array
+    {
+        $personnage = $cible->personnage;
+        $condition = (string) data_get($sort->effet, 'condition_appliquee', 'Étourdi');
+        $ligne = ['cible' => ['personnage_id' => $personnage->id, 'nom' => $personnage->nom]];
+
+        // `poserConditionHeros()` rend sans rien poser quand la condition manque au catalogue : la ligne dirait « appliqué »
+        // à tort. Une donnée qui ne peut pas être jouée ne passe jamais pour une règle appliquée.
+        if (! Condition::where('nom', $condition)->exists()) {
+            throw new \LogicException("Piège « {$nomPiege} » : la condition « {$condition} » est absente du catalogue, le sort ne peut rien poser.");
+        }
+
+        $contresort = $this->tenterContresort($personnage);
+
+        if ($contresort !== null) {
+            $ligne['contresort'] = $contresort;
+
+            if ($contresort['reussi']) {
+                $ligne['effet_applique'] = false;
+
+                return $ligne;
+            }
+        }
+
+        if (app(Equipement::class)->ignorerPremierEtatDuCombat($personnage, $cible, $condition)) {
+            $ligne['effet_applique'] = false;
+            $ligne['garde_par_forge'] = true;
+
+            return $ligne;
+        }
+
+        $this->poserConditionHeros($personnage, $condition, 0, 'piege:'.$nomPiege);
+        $ligne['effet_applique'] = true;
+        $ligne['condition'] = $condition;
+
+        $rupture = $this->sorts->tenterRuptureHeros($personnage, $condition);
+        $ligne['rupture_immediate'] = $rupture;
+
+        if ($rupture['rompu']) {
+            $ligne['effet_applique'] = false;
+        }
+
+        return $ligne;
     }
 
     /**
@@ -4188,6 +4259,13 @@ final class MoteurDread
                     'nom' => Personnage::find((int) ($enCours['personnage_id'] ?? 0))?->nom,
                 ],
             ];
+
+            // MODE CLASSIQUE (lot E4, *Frozen Horror* p. 4 et q. 10 K) : une quête qui a un repaire des voleurs y ENTREPOSE
+            // l'objet au lieu de le perdre — on le reprend en fouillant cette salle (`Classique\RepaireDesVoleurs`).
+            $repaire = app(\App\Partie\Classique\RepaireDesVoleurs::class)->entreposer($quete, $enCours);
+            if ($repaire !== null) {
+                $perdu['repaire'] = $repaire;
+            }
             Journal::ajouter($groupe, 'action', $perdu, $acteur);
 
             // ce n'est pas une action (le tour se joue normalement ensuite), donc rien

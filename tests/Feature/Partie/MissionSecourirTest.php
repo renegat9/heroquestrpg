@@ -387,6 +387,8 @@ it('mode_captif est déclaré pour chaque profil de captif, sans valeur décorat
         'Sigill', 'Udren',
         // 2026-11-28 (lot E3) : Revelroot, captif de Jungles of Delthrak (quête 5), mode classique seulement.
         'Revelroot',
+        // 2026-11-28 (lot E4-D) : Vander, l'elfe captif de The Crypt of Perpetual Darkness (quête 2), mode classique seulement.
+        'Vander',
     ])
         ->and($profils['Revelroot']->mode_captif)->toBe('figurine')
         ->and($profils['Gothar']->mode_captif)->toBe('figurine')

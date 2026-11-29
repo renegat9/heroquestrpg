@@ -1441,6 +1441,29 @@ class MonstreSeeder extends Seeder
             // « may cast two spells on her turn » : c'est un profil d'auteur à la pose, non une seconde fiche.
             ['nom_base' => 'Main de sorcière', 'deplacement' => 8, 'attaque' => 4, 'defense' => 4, 'pv_body' => 4, 'pv_mind' => 3,
                 'tier' => 'base', 'boite' => 'first_light', 'cout' => 0, 'capacites' => [], 'sorts_dread' => []],
+
+            // ================= FIGURES DU CLASSIQUE, LOT E4 (2026-11-28) =================
+            // Même clôture que le lot E3 : `cout: 0` et `Monstre::RESERVES_AU_CLASSIQUE`.
+
+            // GARDIEN DU RÉSERVOIR (*Jungles of Delthrak*, F9907 PDF 17, p. 33, quête 11, note E) : « The Reservoir Guardians erupt
+            // from the sacred pool to defend it. Use Blightweaver miniatures to represent them. They do not become active unless a
+            // hero enters the room or they are attacked. » Move 6 · Attack 5 dés · Defend 4 dés · Body 3 · Mind 0 (le bloc du livret).
+            // Le réveil n'est PAS une règle nouvelle : l'attaque d'une figure de sa salle éveille toute la salle (`attaque_du_groupe`,
+            // le même patron que les squelettes de Kellar's Keep) ; l'entrée d'un héros dans la salle est une note `entree` qui
+            // éveille les figures (`eveiller`, `MoteurDormants::eveillerDesignees()`). Chaque figure est attaquable, endormie.
+            ['nom_base' => 'Gardien du réservoir', 'deplacement' => 6, 'attaque' => 5, 'defense' => 4, 'pv_body' => 3, 'pv_mind' => 0,
+                'tier' => 'base', 'boite' => 'jungles_delthrak', 'cout' => 0,
+                'capacites' => ['passif_jusqua' => ['declencheur' => 'attaque_du_groupe']], 'sorts_dread' => []],
+
+            // LOUP-GAROU (*The Mage of the Mirror*, F7539 PDF 6, p. 10, règle 15 « Turning Heroes into Werewolves » : « Use the giant
+            // wolf figures for these accursed monsters. Note: Giant wolves are considered werewolves only in Quest 7. ») ; errant de la
+            // quête 7 (F7539 PDF 14, « Wandering Monster in this Quest: Werewolf »). Les valeurs sont celles du LOUP GÉANT, lues sur la
+            // table des monstres (F7539 PDF 19 : Move 9 · Attack 6 · Defend 3 · Body 5 · Mind 1), grande figure 1×2 comme lui. Sa morsure
+            // (« injured by the attack of a werewolf », p. 10) est `morsure_loup_garou`, lue au coup qui porte (`MaledictionLoupGarou`).
+            // Le loup-garou est un loup géant seulement dans la quête 7 : la figure n'existe que dans une quête construite.
+            ['nom_base' => 'Loup-garou', 'deplacement' => 9, 'attaque' => 6, 'defense' => 3, 'pv_body' => 5, 'pv_mind' => 1,
+                'tier' => 'sous_boss', 'boite' => 'mage_du_miroir', 'cout' => 0, 'grande_taille' => ['l' => 1, 'h' => 2],
+                'capacites' => ['charge', 'morsure_loup_garou'], 'sorts_dread' => []],
         ];
 
         foreach ($monstres as $monstre) {

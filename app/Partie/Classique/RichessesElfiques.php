@@ -31,9 +31,10 @@ final class RichessesElfiques
             || ! $this->mobilier->salleContientType($quete->carte, $salle, 'Coffre')) {
             return null;
         }
-        $id = data_get($quete->carte->grille, "salles.{$salle}.id");
+        $salleEntree = (array) data_get($quete->carte->grille, "salles.{$salle}", []);
         foreach ((array) data_get($quete->documentConstruit(), 'notes', []) as $note) {
-            if (data_get($note, 'quand.declencheur') === MotsClesQuete::FOUILLE_TRESOR && data_get($note, 'quand.cible.salle') === $id) {
+            if (data_get($note, 'quand.declencheur') === MotsClesQuete::FOUILLE_TRESOR
+                && \App\Partie\Salles::designe($salleEntree, (string) data_get($note, 'quand.cible.salle', ''))) {
                 return null;
             }
         }

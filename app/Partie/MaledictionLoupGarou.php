@@ -9,6 +9,7 @@ use App\Models\Condition;
 use App\Models\EtatPersonnageQuete;
 use App\Models\Groupe;
 use App\Models\GroupeMercenaire;
+use App\Models\InstanceMonstre;
 use App\Models\Personnage;
 use App\Models\Quete;
 use App\Support\Journal;
@@ -43,8 +44,8 @@ use Illuminate\Support\Facades\DB;
  *    (`Forme de loup` ⇒ inattaquable, sans action) : le livret le fait « monstre pour un tour », pas dès la pose ;
  *  - la vie du héros est celle du loup : ses PV ne changent ni à la transformation ni au retour (une seule réserve) ;
  *  - ses biens restent à lui (`inventaire` intact) : sous forme de loup il ne peut simplement pas s'en servir ;
- *  - la morsure d'un loup-garou (« injured by the attack of a werewolf ») n'est PAS portée : aucun loup-garou n'est
- *    au bestiaire (le monstre errant de la quête 7 n'a pas de gabarit). Le sort seul pose la malédiction.
+ *  - la morsure d'un loup-garou (« injured by the attack of a werewolf ») pose la MÊME malédiction, sans jet : seule la figure
+ *    d'auteur `Loup-garou` (quête construite, lot E4) la porte — {@see morsure()}. Le RPG n'a aucun loup-garou.
  */
 final class MaledictionLoupGarou
 {
@@ -57,7 +58,48 @@ final class MaledictionLoupGarou
     /** « Two red dice » : le seuil qui transforme (2 à 9 reste sous forme humaine). */
     public const SEUIL_TRANSFORMATION = 10;
 
+    /** La condition DURABLE de la malédiction (`ConditionSeeder`) : posée par le sort, ou par la morsure. */
+    public const CONDITION = 'Malédiction du loup-garou';
+
+    /** La capacité de figure qui pose la malédiction par sa morsure — `MotsClesAdversaires::MORSURE_LOUP_GAROU`. */
+    public const CAPACITE_MORSURE = 'morsure_loup_garou';
+
+    /** La source du pivot posé par une morsure. Elle ne commence pas par `sort_dread:` : elle n'entre pas dans les ruptures. */
+    public const SOURCE_MORSURE = 'morsure_loup_garou';
+
     public function __construct(private readonly LanceurDes $des) {}
+
+    /**
+     * LA MORSURE (F7539 PDF 6, p. 10 : « injured by the attack of a werewolf, the hero is cursed as a werewolf ») : le coup d'un
+     * loup-garou qui PORTE maudit le héros, une fois pour toutes — la même malédiction que le sort, levée par le même remède.
+     * Lue au coup de mêlée (`ResolveurTour::resoudreAttaqueMonstre()`), après `infligerAHeros()`, et seulement si le coup a
+     * retiré des PV (`$subis > 0`, décidé par l'appelant). Une quête construite seulement : rien du RPG.
+     *
+     * Ce que le livret ne dit pas, écrit plutôt que deviné : la morsure n'a AUCUN jet de résistance (le livret n'en écrit pas),
+     * et ne touche pas un héros déjà maudit. Rend `true` si la malédiction vient d'être posée.
+     */
+    public function morsure(InstanceMonstre $instance, Personnage $personnage): bool
+    {
+        if (! $instance->aCapacite(self::CAPACITE_MORSURE) || $instance->quete === null || ! $instance->quete->estConstruite()) {
+            return false;
+        }
+
+        if (self::estMaudit($personnage)) {
+            return false;
+        }
+
+        $condition = Condition::where('nom', self::CONDITION)->first();
+
+        if ($condition === null) {
+            return false; // catalogue non semé : on n'invente pas de condition
+        }
+
+        $personnage->conditions()->syncWithoutDetaching([
+            $condition->id => ['duree' => 0, 'source' => self::SOURCE_MORSURE],
+        ]);
+
+        return true;
+    }
 
     /** Le héros porte-t-il la malédiction ? (lit `malediction_loup` sur ses conditions) */
     public static function estMaudit(Personnage $personnage): bool

@@ -72,6 +72,39 @@ final class MoteurTerrain
     }
 
     /**
+     * Lot E4 (2026-11-28, *Jungles of Delthrak* q. 11 E : « A hero adjacent to the pool may take an action to drink ») : la case
+     * (x, y) touche-t-elle une case de MARE, c'est-à-dire d'un terrain qui soigne à la fouille (`soinALaFouille()`, le même
+     * critère que `mareDeLaSalle()`) ? Le contact est celui de toute la grille (`Grille::sontAdjacentes()`, murs compris).
+     */
+    public function mareAuContact(?Carte $carte, int $x, int $y): bool
+    {
+        $entrees = (array) ($carte?->grille['terrain'] ?? []);
+
+        if ($entrees === []) {
+            return false;
+        }
+
+        $catalogue = Terrain::query()
+            ->whereIn('id', array_values(array_unique(array_column($entrees, 'terrain_id'))))
+            ->get(['id', 'effet'])
+            ->keyBy('id');
+
+        foreach ($entrees as $entree) {
+            $type = $catalogue->get($entree['terrain_id'] ?? null);
+
+            if ($type === null || self::soinALaFouille((array) $type->effet) <= 0) {
+                continue;
+            }
+
+            if (Grille::sontAdjacentes($x, $y, (int) $entree['x'], (int) $entree['y'], carte: $carte)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * POSER UN PONT DE GLACE en pleine quête (*Ice Bridge*, lot 4 du plan parchemins-glace, 2026-11-13) — LE SEUL point
      * d'écriture de `grille['terrain']` après l'assemblage. Le pont couvre les `$cases` (un élément : une fosse, une
      * fosse longue, une plaque) :

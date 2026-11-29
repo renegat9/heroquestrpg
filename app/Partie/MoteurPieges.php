@@ -90,7 +90,7 @@ final class MoteurPieges
      * Les pièges des livrets que SEUL le mode classique pose (une campagne construite les nomme) : le donjon généré du
      * mode RPG ne les tire jamais (`AssembleurCarte::piegesDeSol()`) — rien du classique ne touche le RPG ni l'arène.
      */
-    public const RESERVES_AU_CLASSIQUE = ['Stalactite', 'Hache balancière', 'Piège de gaz'];
+    public const RESERVES_AU_CLASSIQUE = ['Stalactite', 'Hache balancière', 'Piège de gaz', 'Piège de Sommeil', 'Piège de porte', 'Chausse-trappes cachées'];
 
     /**
      * MARE D'ACIDE déclenchée (*Acid Pool Trap*, The Crypt of Perpetual Darkness, G1798 p. 5) : « The acid
@@ -409,8 +409,41 @@ final class MoteurPieges
                     (bool) data_get($catalogueArme?->effet, 'teleportation', false) => $this->declencherTeleportation($groupe, $carte, $index, $personnage, $etat, $contexte),
                     $declencheurSpecial === 'hurricane' => $this->declencherHurricane($groupe, $carte, $index, $personnage, $etat, $contexte),
                     $declencheurSpecial === 'fireburst_differe' => $this->declencherFireburst($groupe, $carte, $index, $personnage, $etat, $contexte),
+                    $declencheurSpecial === 'ouverture_porte' => $this->declencherPorte($groupe, $carte, $index, $personnage, $etat, $x, $y),
                     default => $this->declencher($groupe, $carte, $index, $personnage, $etat, $contexte),
                 };
+    }
+
+    /**
+     * PIÈGE DE PORTE (lot E4, *Spirit Queen's Torment* p. 8, quête 5, note B) : « both doors open and the undead take a turn
+     * before the heroes ». Ce piège-ci ne fait AUCUN dégât et ne coûte aucun tour : il est déclenché par l'OUVERTURE à la main
+     * de sa porte (`ResolveurTour::resoudreOuvrirPorte()`, via `declencherParNote()`), et il jette le signal `piege_declenche`
+     * sur sa case. Ce que la porte fait ensuite (ouvrir l'autre, faire jouer les figures) est dans les NOTES de la quête :
+     * jamais dans cette méthode, qui ne connaît pas l'autre porte. Dépensé comme tout piège à usage unique.
+     *
+     * @return array<string, mixed>
+     */
+    private function declencherPorte(Groupe $groupe, Carte $carte, int $index, Personnage $personnage, EtatPersonnageQuete $etat, int $x, int $y): array
+    {
+        $piege = Piege::find($carte->grille['pieges'][$index]['piege_id']);
+        $this->changerEtat($carte, $index, self::ETAT_DECLENCHE);
+
+        $payload = [
+            'type' => 'piege_declenche',
+            'contexte' => 'porte',
+            'piege' => ['nom' => $piege?->nom ?? 'Piège de porte'],
+            'personnage' => ['id' => $personnage->id, 'nom' => $personnage->nom],
+            'case' => ['x' => $x, 'y' => $y],
+            'degats' => 0,
+            'tombe' => false,
+            'immobilise' => false,
+            'fin_de_tour' => false,
+        ];
+
+        // Journalisé par l'APPELANT (`TamponAnnonces`), jamais ici : un second journal pour le même geste doublerait le fil.
+        $this->signalerDeclenchement($etat->quete, $x, $y, $personnage);
+
+        return $payload;
     }
 
     /**

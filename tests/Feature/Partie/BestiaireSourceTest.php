@@ -89,6 +89,8 @@ it('porte les créatures d\'extension telles que les livrets les chiffrent', fun
         // The Mage of the Mirror
         'Guerrier elfe' => [6, 4, 3, 3, 2],
         'Loup géant' => [9, 6, 3, 5, 1],
+        // Lot E4 (2026-11-28) : le loup-garou de la quête 7 (règle 15 : « Use the giant wolf figures ») — les valeurs du loup géant.
+        'Loup-garou' => [9, 6, 3, 5, 1],
         // Sinestra, l'archemage (boss final, quête 9 — p. 33). ⚠ Mind 9 : la
         // plus haute valeur du bestiaire, et c'est la fiche qui le dit.
         'Archimage elfe' => [8, 4, 4, 4, 9],
@@ -107,6 +109,8 @@ it('porte les créatures d\'extension telles que les livrets les chiffrent', fun
         'Xenloth' => [6, 2, 4, 1, 4],
         'Festral' => [6, 4, 5, 3, 8],
         // Jungles of Delthrak
+        // Lot E4 (2026-11-28) : les gardiens du réservoir, quête 11 note E (« Movement 6 · Attack 5 dice · Defend 4 dice · Body 3 · Mind 0 »).
+        'Gardien du réservoir' => [6, 5, 4, 3, 0],
         'Rejeton putride' => [3, 0, 0, 1, 0],
         'Tisseur putride' => [7, 2, 2, 1, 2],
         'Crâne putride' => [6, 3, 2, 2, 0],

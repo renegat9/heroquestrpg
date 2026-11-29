@@ -141,7 +141,9 @@ final class CatalogueConstructeur
         // le lit ici, il ne le devine pas.
         $pieges = $this->index('pieges');
         $couches['pieges'] = array_map(
-            fn (array $ligne): array => $ligne + ['coffre' => data_get($pieges[$ligne['slug']]->effet, 'declencheur') === 'ouverture_tresor']
+            // Lot E4 : un piège de PORTE (`ouverture_porte`) se pose sur une case d'une porte de la quête — `porte: true` le dit à l'écran.
+            fn (array $ligne): array => $ligne + ['coffre' => data_get($pieges[$ligne['slug']]->effet, 'declencheur') === 'ouverture_tresor',
+                'porte' => data_get($pieges[$ligne['slug']]->effet, 'declencheur') === 'ouverture_porte']
                 // Lot E2 : la forme RELATIVE d'une lame balançoire (verticale, en décalages) — l'écran en déduit la zone par défaut.
                 + (data_get($pieges[$ligne['slug']]->effet, 'zone_lames') !== null ? ['zone_lames' => array_values((array) $pieges[$ligne['slug']]->effet['zone_lames'])] : []),
             $couches['pieges'],
@@ -183,6 +185,8 @@ final class CatalogueConstructeur
                 'declencheurs_de_note' => \App\Engine\MotsClesQuete::DECLENCHEURS,
                 'effets_de_note' => \App\Engine\MotsClesQuete::EFFETS,
                 'types_acces' => ValidationCampagne::TYPES_ACCES,
+                // Lot E4 : un départ peut aussi se faire dans une salle, sans escalier (Dread Moon q. 10).
+                'types_depart' => ValidationCampagne::TYPES_DEPART,
                 // Lot K5a : les verrous d'une porte, et les conditions d'une porte `condition` (`MoteurPortes::CONDITIONS`).
                 'verrous_de_porte' => ValidationCampagne::VERROUS_DE_PORTE,
                 'conditions_de_porte' => collect(\App\Partie\MoteurPortes::CONDITIONS)

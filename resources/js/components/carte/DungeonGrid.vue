@@ -166,6 +166,8 @@ const reserve = computed(() => props.carte?.reserve ?? null);
 const tunnels = computed(() => props.carte?.tunnels ?? []);
 // LES MARQUEURS FOUILLABLES (mode classique, lot E2, First Light q. 1) : les tuiles à fouiller (`carte.marqueurs`).
 const marqueurs = computed(() => props.carte?.marqueurs ?? []);
+// LES MIROIRS (lot E4) : les bouts publiés hors brouillard — `exige` et `sens_unique` sont décidés par le serveur.
+const miroirs = computed(() => props.carte?.miroirs ?? []);
 const zoneCells = computed(() => props.traps.flatMap((t) => (t.zone ?? [])
     .filter((z) => z.x !== t.x || z.y !== t.y)
     .map((z) => ({ ...z, etat: t.etat, titre: t.titre ?? t.nom }))));
@@ -450,6 +452,17 @@ const jetonsPlaces = computed(() => {
             :style="{ gridColumn: mq.x + 1, gridRow: mq.y + 1, zIndex: 4 }"
         >
             <div class="dg-marqueur" title="À fouiller">✦</div>
+        </div>
+
+        <!-- LES MIROIRS (lot E4, Mage of the Mirror q. 9 B ; Dread Moon q. 7 G) : un bout de miroir — une glace en losange, « sens
+             unique » marqué d'une flèche, et l'objet à porter écrit dans l'infobulle. -->
+        <div
+            v-for="(mi, k) in miroirs" :key="`mi${k}`"
+            class="dg-trap-holder"
+            :style="{ gridColumn: mi.x + 1, gridRow: mi.y + 1, zIndex: 4 }"
+        >
+            <div class="dg-miroir" :class="{ 'dg-miroir--unique': mi.sens_unique }"
+                :title="`Miroir${mi.exige ? ` — il faut porter « ${mi.exige} »` : ''}${mi.sens_unique ? ' — sens unique' : ''}`">◇</div>
         </div>
 
         <!-- LE LABYRINTHE (lot E2) : un tunnel, son numéro. -->
@@ -904,6 +917,11 @@ const jetonsPlaces = computed(() => {
     line-height: 1.5; text-align: center; color: #fff; background: oklch(0.5 0.17 25 / 0.92); box-shadow: 0 0 0 1px oklch(0.3 0.1 25); pointer-events: auto; }
 /* Marqueur fouillable (lot E2) : une petite étoile pâle dans le coin, qui ne cache pas la figure posée dessus. */
 .dg-marqueur { position: absolute; left: 4%; top: 2%; font-size: 0.7em; color: oklch(0.85 0.06 85); text-shadow: 0 0 2px #000; pointer-events: auto; }
+/* Miroirs (lot E4) : une glace en losange argenté, plus pâle que le piège et que l'épreuve ; le sens unique a son liseré pointillé. */
+.dg-miroir { position: absolute; inset: 8%; display: grid; place-items: center; font-size: 0.9em; line-height: 1; pointer-events: auto;
+    color: oklch(0.9 0.03 240); text-shadow: 0 0 4px oklch(0.7 0.1 240); background: oklch(0.3 0.04 240 / 0.55); border-radius: 3px;
+    box-shadow: inset 0 0 0 1px oklch(0.75 0.06 240); }
+.dg-miroir--unique { box-shadow: inset 0 0 0 1px oklch(0.75 0.06 240), inset 0 0 0 3px oklch(0.3 0.04 240 / 0.6); }
 /* Labyrinthe (lot E2) : l'entrée d'un tunnel — un disque sombre cerclé de bronze, son numéro. */
 .dg-tunnel { position: absolute; inset: 14%; border-radius: 50%; display: grid; place-items: center; font-size: 0.7em; font-weight: 700;
     color: oklch(0.88 0.05 80); background: oklch(0.18 0.02 60 / 0.9); box-shadow: inset 0 0 0 2px oklch(0.6 0.09 70); pointer-events: auto; }

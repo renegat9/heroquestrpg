@@ -32,8 +32,9 @@ final class BrouillardVivant
             return null;
         }
         $index = Salles::indexDe((array) ($quete->carte?->grille['salles'] ?? []), (int) $cible->position_x, (int) $cible->position_y);
-        $id = $index === null ? null : data_get($quete->carte?->grille, "salles.{$index}.id");
-        if ($id === null || ! in_array($id, $salles, true)) {
+        // Une salle fusionnée se désigne par son nom OU par celui qu'elle absorbe (`Salles::nomsDe()`).
+        $salle = $index === null ? [] : (array) data_get($quete->carte?->grille, "salles.{$index}", []);
+        if ($salle === [] || array_intersect(Salles::nomsDe($salle), $salles) === []) {
             return null;
         }
         $face = $this->des->deCombat();

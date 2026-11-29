@@ -1415,6 +1415,9 @@ final class MotsClesEquipement
         self::DUREE, self::FREQUENCE, self::CHARGES,
         // Malédiction portée (lue sur la pièce équipée).
         self::INAMOVIBLE, self::FARDEAU_DEBUT_DE_TOUR, self::SORTS_DREAD_PORTEUR,
+        // Catalogue (lot E4, 2026-11-28) : une pièce sans prix imprimé ne se revend pas, et ne s'étale pas — lu sur l'objet lui-même
+        // par `PhaseMarche::estHorsMarche()`. La Cotte de mailles elfique, armure sans prix, en porte un.
+        self::HORS_MARCHE,
     ];
 
     /** Cette clé est-elle appliquée par le moteur ? */
@@ -1779,6 +1782,8 @@ final class MotsClesEquipement
         'prochaine_defense' => 'prochaine défense',
         'premier_degat_subi' => 'premier dégât subi',
         'plus_de_monstre_en_vue' => 'plus aucun monstre en vue',
+        // Lot E4 (*Crypt of Perpetual Darkness* q. 10 A) : l'huile d'immunité à l'acide tient toute la quête.
+        'fin_de_quete' => 'fin de la quête',
         'fin_du_combat' => 'fin du combat',
         'prochain_tour' => 'prochain tour',
         'ce_tour' => 'ce tour',

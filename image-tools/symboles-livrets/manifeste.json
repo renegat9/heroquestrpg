@@ -993,6 +993,24 @@
       "absent": "piège de COFFRE (G0053 q. 1 C, F7539 q. 7 B) : il ne se pose jamais sur la carte (coffres_pieges), aucune tuile ; l'icône le remplace"
     },
     {
+      "type": "pieges",
+      "cle": "piege-de-sommeil",
+      "nom_catalogue": "Piège de Sommeil",
+      "absent": "piège de COFFRE (G0053 q. 4 D, p. 7) : il ne se pose jamais sur la carte (coffres_pieges), aucune tuile ; l'icône le remplace"
+    },
+    {
+      "type": "pieges",
+      "cle": "piege-de-porte",
+      "nom_catalogue": "Piège de porte",
+      "absent": "piège posé SUR une case de porte (G0053 q. 5 B, p. 8) : aucune tuile extraite de la planche ; l'icône le remplace"
+    },
+    {
+      "type": "pieges",
+      "cle": "chausse-trappes-cachees",
+      "nom_catalogue": "Chausse-trappes cachées",
+      "absent": "chausse-trappe CACHÉE (F6646 p. 3 « Caltrops ») : la tuile n'est posée qu'au déclenchement, jamais sur la carte ; l'icône le remplace"
+    },
+    {
       "type": "portes",
       "cle": "fermee",
       "nom_catalogue": "fermee",

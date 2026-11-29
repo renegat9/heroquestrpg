@@ -118,6 +118,15 @@ final class DureeEffet
      */
     public const PLUS_DE_MONSTRE_EN_VUE = 'plus_de_monstre_en_vue';
 
+    /**
+     * Jusqu'à la FIN DE LA QUÊTE — « an oil of acid immunity which allows one hero to avoid the effects of acid damage for an
+     * entire quest » (*Crypt of Perpetual Darkness* G1798 p. 13, quête 10 A). Contrairement aux autres mots-clés, ce buff ne se
+     * rompt PAS au premier coup absorbé : la protection tient toute la quête (`MoteurSorts::absorbeDegat()`), puis tombe au
+     * dénouement (`FinDeQueteConstruite::regler()`) ou au départ de la quête suivante (`DemarreurQueteConstruite`), jamais
+     * avant. Classique seulement : seule l'huile d'immunité le porte.
+     */
+    public const FIN_DE_QUETE = 'fin_de_quete';
+
     /** @return list<string> */
     public static function toutes(): array
     {
@@ -130,6 +139,7 @@ final class DureeEffet
             self::PROCHAIN_DEPLACEMENT,
             self::FIN_DU_COMBAT,
             self::PLUS_DE_MONSTRE_EN_VUE,
+            self::FIN_DE_QUETE,
         ];
     }
 
@@ -204,6 +214,7 @@ final class DureeEffet
             self::PROCHAIN_DEPLACEMENT => 'jusqu\'à son prochain déplacement',
             self::FIN_DU_COMBAT => 'jusqu\'à la fin du combat',
             self::PLUS_DE_MONSTRE_EN_VUE => 'tant qu\'un monstre est en vue',
+            self::FIN_DE_QUETE => 'jusqu\'à la fin de la quête',
             default => null,
         };
     }
@@ -227,6 +238,7 @@ final class DureeEffet
             self::PROCHAIN_DEPLACEMENT => 'dépensé par son déplacement',
             self::FIN_DU_COMBAT => 'prend fin : le combat est terminé',
             self::PLUS_DE_MONSTRE_EN_VUE => 'retombe : plus aucun monstre en vue',
+            self::FIN_DE_QUETE => 'prend fin : la quête est terminée',
             default => null,
         };
     }

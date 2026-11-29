@@ -123,6 +123,14 @@ final class ValidationCampagne
 
     public const TYPES_ACCES = [self::ACCES_ESCALIER, self::ACCES_PORTE];
 
+    /**
+     * Lot E4 (*Rise of the Dread Moon* q. 10) : un DÉPART dans une salle, sans escalier ni porte — les héros se posent dans la
+     * salle. Réservé au départ : une sortie est un escalier ou une porte (`TYPES_ACCES`).
+     */
+    public const ACCES_SALLE = 'salle';
+
+    public const TYPES_DEPART = [self::ACCES_ESCALIER, self::ACCES_PORTE, self::ACCES_SALLE];
+
     // ─── Bornes : celles des colonnes de la migration `campagnes_construites` ─────────────────────────────────────
 
     private const LONGUEUR_SLUG = 100;
@@ -148,17 +156,20 @@ final class ValidationCampagne
         'sortir' => ['type', 'libelle'],
         // « ramener » (lot K5k, F4) : ramener la charge de la quête hors du donjon — exige `charge`.
         'ramener' => ['type', 'libelle'],
+        // « passages » (lot E4, Dread Moon q. 9 C) : chaque héros debout a franchi le passage `passage` (index de `regles.passages`).
+        'passages' => ['type', 'passage', 'libelle'],
     ];
     /** Clés d'une quête qu'on peut omettre : une quête sans note est une quête sans note, pas une quête incomplète. */
     private const CLES_QUETE_OPTIONNELLES = ['notes', 'fausses_sorties', 'regles', 'suite', 'charge', 'captif', 'dangers', 'double', 'glyphes', 'salles_speciales', 'coffres_pieges', 'tournoi', 'etages', 'gestes', 'marqueurs'];
     /** Lot E1 (2026-11-22) : le coffre piégé de l'auteur, `Classique\CoffresPieges`. */
-    private const CLES_COFFRE_PIEGE_OPTIONNELLES = ['piege', 'degats', 'toute_la_salle'];
+    // Lot E4 : `sauf_porte` (le coffre ne frappe pas qui porte l'objet), `introuvable` et `indesarmable` (Dread Moon q. 7 C).
+    private const CLES_COFFRE_PIEGE_OPTIONNELLES = ['piege', 'degats', 'toute_la_salle', 'sauf_porte', 'introuvable', 'indesarmable'];
     /**
      * Les RÈGLES DE QUÊTE (`docs/plan-mode-classique.md` §2.3), valables toute la quête — seulement celles que le moteur
      * sait jouer. Lot S1 : `solo` (R7), la classe du seul héros qui entre. Les autres (R4–R6, R8…) viennent avec K5.
      */
     // Lot S1 : `solo` ; lot K5c : `marche_ferme` (R8, lu par `PhaseMarche::motifFermeture()`).
-    private const CLES_REGLES = ['solo', 'marche_ferme', 'sans_fouille', 'confiscation', 'primes_monstres', 'portes_teleportation', 'fouille_piege_un_par_un', 'monstres_pacifies_par_drapeau', 'degats_en_mind', 'ordre_libre', 'obscurite_magique', 'deguisement', 'sans_restauration', 'brouillard_vivant', 'crevasse', 'richesses_des_coffres', 'bonus_attaque_monstres', 'planque', 'portes_a_frapper', 'marche_en_quete', 'receptacle_objets', 'activation_salles', 'chemin_impose', 'reserve_hors_plateau', 'salle_en_contrebas', 'apnee', 'des_deplacement_bonus', 'insubstantialite', 'pont_de_corde', 'relevements', 'glissades', 'salle_tenebreuse', 'labyrinthe', 'portails', 'cases_sans_arret', 'objets_inertes', 'passages', 'salle_des_morts', 'relance_esprit', 'bonus_porte_secrete', 'cor_renforce'];
+    private const CLES_REGLES = ['solo', 'marche_ferme', 'sans_fouille', 'confiscation', 'primes_monstres', 'portes_teleportation', 'fouille_piege_un_par_un', 'monstres_pacifies_par_drapeau', 'degats_en_mind', 'ordre_libre', 'obscurite_magique', 'deguisement', 'sans_restauration', 'brouillard_vivant', 'crevasse', 'richesses_des_coffres', 'bonus_attaque_monstres', 'planque', 'portes_a_frapper', 'marche_en_quete', 'receptacle_objets', 'activation_salles', 'chemin_impose', 'reserve_hors_plateau', 'salle_en_contrebas', 'apnee', 'des_deplacement_bonus', 'insubstantialite', 'pont_de_corde', 'relevements', 'glissades', 'salle_tenebreuse', 'labyrinthe', 'portails', 'cases_sans_arret', 'objets_inertes', 'passages', 'salle_des_morts', 'relance_esprit', 'bonus_porte_secrete', 'cor_renforce', 'tables_du_sorcier', 'salles_fusionnees', 'repaire_des_voleurs'];
     private const CLES_MONSTRE_OPTIONNELLES = ['nom', 'deplacement', 'attaque', 'defense', 'pv_body', 'pv_mind', 'vulnerable_uniquement_a', 'invulnerable_casse_arme', 'fuite', 'inactif', 'sorts_dread', 'capacites', 'se_rend', 'increvable', 'deguise', 'neutre', 'sorts_actifs', 'sort_dread_parmi'];
     /** Lot E1 (2026-11-22) : un monstre errant en objet — plusieurs figures, profil d'auteur (ni refuge ni sommeil : il surgit). */
     private const CLES_ERRANT_OPTIONNELLES = ['nombre', 'nom', 'deplacement', 'attaque', 'defense', 'pv_body', 'pv_mind', 'vulnerable_uniquement_a', 'invulnerable_casse_arme', 'sorts_dread', 'capacites'];
@@ -167,7 +178,7 @@ final class ValidationCampagne
     private const CLES_NOTE = ['repere', 'quand', 'alors'];
     private const CLES_NOTE_OPTIONNELLES = ['une_fois'];
     private const CLES_QUAND = ['declencheur', 'cible'];
-    private const CLES_QUAND_OPTIONNELLES = ['si_drapeau', 'sauf_drapeau', 'si_deguise', 'si_porte', 'si_sans_monstre'];
+    private const CLES_QUAND_OPTIONNELLES = ['si_drapeau', 'sauf_drapeau', 'si_deguise', 'si_porte', 'sauf_porte', 'si_sans_monstre'];
     private const LONGUEUR_REPERE = 40;
     private const LONGUEUR_DRAPEAU = 40;
     private const CLES_PORTE = ['x', 'y', 'cote', 'type'];
@@ -193,7 +204,7 @@ final class ValidationCampagne
      * (`App\Models\Quete::OBJECTIFS_CONSTRUITS`, lu ici — une seule liste). Un type ajouté là sans lecteur serait une
      * règle promise au joueur et jamais tenue.
      */
-    public const TYPES_FIN = ['vaincre', 'drapeau', 'sortir', 'ramener'];
+    public const TYPES_FIN = ['vaincre', 'drapeau', 'passages', 'sortir', 'ramener'];
 
     private const LONGUEUR_LIBELLE_FIN = 300;
 
@@ -247,6 +258,14 @@ final class ValidationCampagne
      * salle fermée » est fondé. Sinon, toute case semblerait fermée à cause d'une clé absente.
      */
     private bool $ouvertesFiables = false;
+
+    /**
+     * Lot E4 — les salles ABSORBÉES par une fusion de la quête courante (`regles.salles_fusionnees`) : nom absorbé => nom de
+     * la salle qui la porte. Lu par `salleEn()` : deux salles fusionnées sont « la même salle » pour toute la validation.
+     *
+     * @var array<string, string>
+     */
+    private array $porteuses = [];
 
     public function __construct(private readonly CatalogueConstructeur $catalogue) {}
 
@@ -646,6 +665,7 @@ final class ValidationCampagne
             // d'abord, puis l'escalier de départ, puis le reste : chaque refus de partage porte sur le dernier venu.
             $this->occupees = [];
             $this->embrasures = [];
+            $this->porteuses = [];
             // SALLES SPÉCIALES (lot K6, R11) : posées EN TÊTE de la liste des salles le temps de cette quête — la première
             // salle qui contient une case la possède (`salleEn()`), et les salles du plateau qu'elles touchent sont absentes.
             $sallesDuPlateau = $this->salles;
@@ -937,7 +957,15 @@ final class ValidationCampagne
                 }
                 // Lot E1 : le héros qui déclenche PORTE cet objet (« the hero carrying the Moon Charm », F6646 ; G0052).
                 if (array_key_exists('si_porte', $quand)) {
-                    $this->slugCatalogue($quand, 'si_porte', "$position.quand", 'objets');
+                    $this->porteurs($quand, 'si_porte', "$position.quand");
+                }
+                // Lot E4 : « porte X » et « ne porte pas X » sur le même objet ne se tiennent jamais — la note ne jouerait pas.
+                if (array_key_exists('sauf_porte', $quand)) {
+                    $this->slugCatalogue($quand, 'sauf_porte', "$position.quand", 'objets');
+                    if (($quand['si_porte'] ?? null) === ($quand['sauf_porte'] ?? null) && is_string($quand['sauf_porte'])) {
+                        $this->refuser("$position.quand.sauf_porte", self::VALEUR_INVALIDE,
+                            'la même condition ne peut pas être « porte » et « ne porte pas » : la note ne jouerait jamais');
+                    }
                 }
                 foreach (['si_drapeau', 'sauf_drapeau'] as $cleCondition) {
                     $drapeau = $this->nomDeDrapeau($quand, $cleCondition, "$position.quand");
@@ -1000,10 +1028,37 @@ final class ValidationCampagne
             if (($geste = $this->enObjet($valeur, $ici)) === null) {
                 continue;
             }
-            $this->cles($geste, $ici, ['libelle', 'salle'], ['par_heros', 'si_drapeau', 'sauf_drapeau', 'alors', 'choix', 'pres_du_meuble']);
+            $this->cles($geste, $ici, ['libelle', 'salle'], ['par_heros', 'si_drapeau', 'sauf_drapeau', 'alors', 'choix', 'pres_du_meuble', 'si_porte', 'pres_de_la_figure', 'pres_de_la_mare', 'apres_geste']);
+            // Lot E4 (Dread Moon q. 9 C, l'établi ; G0053 q. 6 A, les deux moitiés) : le héros doit porter l'objet nommé — ou
+            // TOUS les objets d'une liste — pour faire le geste.
+            if (array_key_exists('si_porte', $geste)) {
+                $this->porteurs($geste, 'si_porte', $ici);
+            }
             // Lot E2 (*First Light* q. 3 B : « investigate an adjacent bookcase ») : un meuble de la quête, par son index.
             if (array_key_exists('pres_du_meuble', $geste)) {
                 $this->indexDe($quete, 'mobilier', $geste['pres_du_meuble'], "$ici.pres_du_meuble");
+            }
+            // Lot E4 (*Wizards of Morcar* q. 2 D : « Any hero adjacent to Ragnar ») : au contact d'une FIGURE posée, par son rang
+            // dans `quete.monstres`. Une figure qui n'est pas posée par l'auteur (une apparition) n'a pas de rang : refusée.
+            if (array_key_exists('pres_de_la_figure', $geste)) {
+                $this->indexDe($quete, 'monstres', $geste['pres_de_la_figure'], "$ici.pres_de_la_figure");
+            }
+            // Lot E4 (*Jungles of Delthrak* q. 11 E : « A hero adjacent to the pool may take an action to drink ») : au contact d'une
+            // MARE, un terrain posé dans la quête (slug `mare`) — sans mare, il n'y a rien où boire.
+            if (array_key_exists('pres_de_la_mare', $geste)) {
+                if ($geste['pres_de_la_mare'] !== true) {
+                    $this->refuser("$ici.pres_de_la_mare", self::TYPE_INVALIDE, 'true est attendu (ou la clé absente)');
+                } elseif (! collect($quete['terrain'] ?? [])->contains(fn ($pose) => is_array($pose) && ($pose['slug'] ?? null) === 'mare')) {
+                    $this->refuser("$ici.pres_de_la_mare", self::VALEUR_INVALIDE, 'aucune mare posée dans cette quête (`terrain`, slug « mare ») : rien où boire');
+                }
+            }
+            // Lot E4 (même source : « If a hero attempts to drink more than once… ») : le geste qui ne se fait qu'APRÈS un autre, par
+            // son index dans `quete.gestes`. Un geste ne suit pas son propre résultat.
+            if (array_key_exists('apres_geste', $geste)) {
+                $this->indexDe($quete, 'gestes', $geste['apres_geste'], "$ici.apres_geste");
+                if ($geste['apres_geste'] === $i) {
+                    $this->refuser("$ici.apres_geste", self::VALEUR_INVALIDE, 'un geste ne se fait pas après lui-même');
+                }
             }
             $this->texte($geste, 'libelle', $ici, nonVide: true, max: 120);
             if (! is_string($geste['salle'] ?? null) || ($this->ouvertesFiables && ! isset($this->ouvertes[$geste['salle']]))) {
@@ -1283,6 +1338,18 @@ final class ValidationCampagne
                     }
                 }
                 break;
+            // Lot E4 (*Jungles of Delthrak* q. 11 E) : le maximum gagné sous une clé, et sa reprise sous la même clé.
+            case MotsClesQuete::MAXIMUM:
+                $this->identifiant($effet, 'cle', $position);
+                if (!array_key_exists('body', $effet) && !array_key_exists('mind', $effet)) {
+                    $this->refuser($position, self::VALEUR_INVALIDE, 'un maximum à gagner : `body` et/ou `mind` (au moins 1)');
+                }
+                $this->entier($effet, 'body', $position, min: 1);
+                $this->entier($effet, 'mind', $position, min: 1);
+                break;
+            case MotsClesQuete::REPRENDRE_MAXIMUM:
+                $this->identifiant($effet, 'cle', $position);
+                break;
             case MotsClesQuete::DEBLOQUER_MERCENAIRE:
                 if (array_key_exists('slug', $effet) && !in_array($effet['slug'], $this->mercenairesOfferts, true)) {
                     $this->refuser("$position.slug", self::CATALOGUE_INCONNU, 'ce mercenaire n\'est pas offert par la campagne (`mercenaires.offerts`)');
@@ -1316,6 +1383,10 @@ final class ValidationCampagne
                 if ($liste === []) {
                     $this->refuser("$position.monstres", self::VALEUR_INVALIDE, 'au moins une figure à retirer');
                 }
+                break;
+            // Lot E4 : un meuble glisse d'une case, et reste dans sa salle (`glissade()`).
+            case MotsClesQuete::GLISSER_MEUBLE:
+                $this->glissade($quete, $effet, $position);
                 break;
             case MotsClesQuete::RETIRER_MEUBLE:
                 $this->indexDe($quete, 'mobilier', $effet['mobilier'] ?? null, "$position.mobilier");
@@ -1525,6 +1596,20 @@ final class ValidationCampagne
                 if ($de !== null && $de === $par) {
                     $this->refuser("$position.par", self::VALEUR_INVALIDE, 'l\'objet de remplacement doit être un autre objet');
                 }
+                // Lot E4 (Dread Moon q. 9 C) : `du_heros` — seul le héros qui déclenche, et une seule pièce de son inventaire.
+                if (array_key_exists('du_heros', $effet) && ! is_bool($effet['du_heros'])) {
+                    $this->refuser("$position.du_heros", self::TYPE_INVALIDE, 'true ou false est attendu');
+                }
+                break;
+            // Lot E4 (*Rise of the Dread Moon* q. 6 D, « crumble to dust ») : des figures posées tombent, sans être frappées.
+            case MotsClesQuete::TOMBER:
+                $liste = $this->enListe($effet['monstres'] ?? null, "$position.monstres");
+                foreach ((array) $liste as $k => $index) {
+                    $this->indexDe($quete, 'monstres', $index, "$position.monstres.$k");
+                }
+                if ($liste === []) {
+                    $this->refuser("$position.monstres", self::VALEUR_INVALIDE, 'au moins une figure qui tombe');
+                }
                 break;
             case MotsClesQuete::DETRUIRE_OBJET:
                 $this->slugCatalogue($effet, 'slug', $position, 'objets');
@@ -1576,6 +1661,17 @@ final class ValidationCampagne
                 }
                 if ($liste === []) {
                     $this->refuser("$position.monstres", self::VALEUR_INVALIDE, 'au moins un monstre à éveiller');
+                }
+                break;
+            // Lot E4 (*Spirit Queen's Torment* p. 8, quête 5 B) : les figures désignées jouent leur tour MAINTENANT. Des rangs
+            // de `quete.monstres` (comme `eveiller`), au moins un ; une figure non révélée n'y joue pas, à la partie.
+            case MotsClesQuete::JOUER_TOUR:
+                $liste = $this->enListe($effet['monstres'] ?? null, "$position.monstres");
+                foreach ((array) $liste as $j => $index) {
+                    $this->indexDe($quete, 'monstres', $index, "$position.monstres.$j");
+                }
+                if ($liste === []) {
+                    $this->refuser("$position.monstres", self::VALEUR_INVALIDE, 'au moins une figure qui joue son tour');
                 }
                 break;
             case MotsClesQuete::APPARITION:
@@ -2027,6 +2123,16 @@ final class ValidationCampagne
             [$x, $y] = $cellule;
             $nom = "« $slug »";
 
+            // Lot E4 : un piège de PORTE (`declencheur: ouverture_porte`) se pose SUR une case d'une porte de la quête : c'est
+            // l'ouverture à la main de cette porte qui le déclenche (`ResolveurTour::declencherPiegesDePorte()`). Ailleurs, il
+            // ne partirait jamais — un piège refusé en le nommant, pas une ligne muette.
+            if ($couche === 'pieges' && data_get($this->catalogue->index('pieges')[$slug]->effet, 'declencheur') === 'ouverture_porte'
+                && ! $this->surUneDesPortes($quete, $x, $y)) {
+                $this->refuser($position, self::VALEUR_INVALIDE, "{$nom} est un piège de porte : il se pose sur une case d'une porte de la quête (quete.portes), pas ailleurs");
+
+                continue;
+            }
+
             if ($this->salleFermeeEn($x, $y)) {
                 $this->refuser($position, self::DANS_SALLE_FERMEE, "$nom tombe dans une salle fermée");
                 continue;
@@ -2042,6 +2148,33 @@ final class ValidationCampagne
             $this->occuper([[$x, $y]], $couche === 'monstres' ? 'monstre' : ($couche === 'pieges' ? 'piege' : 'terrain'),
                 $position, $nom);
         }
+    }
+
+    /**
+     * Lot E4 : la case (x, y) est l'une des DEUX cases d'une porte de `quete.portes` — de part et d'autre de son arête
+     * (`cote` e ou s), comme `Grille::casesPorte()`. Un piège de porte n'a pas d'autre emplacement.
+     *
+     * @param  array<string, mixed>  $quete
+     */
+    private function surUneDesPortes(array $quete, int $x, int $y): bool
+    {
+        foreach ((array) ($quete['portes'] ?? []) as $porte) {
+            if (! is_array($porte) || ! isset($porte['x'], $porte['y']) || ! is_int($porte['x']) || ! is_int($porte['y'])
+                || ! in_array($porte['cote'] ?? null, self::COTES, true)) {
+                continue;
+            }
+            // La même normalisation que le plateau joué (`CarteConstruite::porteMoteur()`, n/o ramenés à une arête e/s) :
+            // une seule règle pour « où est la porte ».
+            $arete = \App\Partie\Classique\CarteConstruite::porteMoteur($porte)['arete'];
+            $cases = \App\Partie\Grille::casesPorte(['x' => $arete['x'], 'y' => $arete['y'], 'cote' => $arete['cote']]);
+            foreach ($cases as $case) {
+                if ((int) $case['x'] === $x && (int) $case['y'] === $y) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -2294,9 +2427,11 @@ final class ValidationCampagne
         }
 
         $type = array_key_exists('type', $acces) ? $acces['type'] : self::ACCES_ESCALIER;
-        if (!in_array($type, self::TYPES_ACCES, true)) {
+        // Lot E4 : un départ peut se faire dans une salle ; une sortie non (elle est un escalier ou une porte).
+        if (!in_array($type, $role === 'départ' ? self::TYPES_DEPART : self::TYPES_ACCES, true)) {
             $this->refuser(self::chemin($position, 'type'), self::VALEUR_INVALIDE,
-                'le type d\'un accès est « escalier » ou « porte »');
+                $role === 'départ' ? 'le type d\'un départ est « escalier », « porte » ou « salle »'
+                    : 'le type d\'un accès est « escalier » ou « porte »');
 
             return;
         }
@@ -2320,6 +2455,19 @@ final class ValidationCampagne
 
         $salle = $this->salleEn($x, $y);
         $ouverte = $salle !== null && isset($this->ouvertes[$salle]);
+
+        // DÉPART DANS UNE SALLE (lot E4) : une case de l'intérieur d'une salle OUVERTE, qui n'est ni un escalier ni une porte.
+        // Elle est occupée comme une entrée (`escalier`) : ni meuble ni monstre n'y pose le pied (`PARTAGES_INTERDITS`).
+        if ($type === self::ACCES_SALLE) {
+            if (!$ouverte) {
+                $this->refuser($position, self::DEPART_INVALIDE, "$role : la case doit être dans l'intérieur d'une salle ouverte");
+
+                return;
+            }
+            $this->occuper([[$x, $y]], 'escalier', $position, "la case de départ dans la salle « $salle »");
+
+            return;
+        }
 
         if ($type === self::ACCES_PORTE) {
             $cote = $this->dans($acces, 'cote', $position, self::COTES);
@@ -2453,6 +2601,24 @@ final class ValidationCampagne
         $this->dans($fin, 'type', $position, self::TYPES_FIN);
         $this->texte($fin, 'libelle', $position, nonVide: true, max: self::LONGUEUR_LIBELLE_FIN);
 
+        // Lot E4 : une fin qui veut une SORTIE ne tient pas dans une salle de départ qui n'en a pas.
+        if (in_array($type, ['sortir', 'ramener'], true) && data_get($quete, 'depart.type') === self::ACCES_SALLE
+            && ($quete['sortie'] ?? null) === null) {
+            $this->refuser($position, self::VALEUR_INVALIDE,
+                'une fin de sortie demande une sortie : un départ dans une salle n\'en a pas (écrire `sortie`)');
+        }
+
+        // « passages » (lot E4, Dread Moon q. 9 C) : le passage désigné existe dans `regles.passages` (index, premier = 0).
+        if ($type === 'passages') {
+            $rang = $fin['passage'] ?? null;
+            if (!is_int($rang) || !isset(array_values((array) data_get($quete, 'regles.passages', []))[$rang])) {
+                $this->refuser(self::chemin($position, 'passage'), self::CIBLE_INCONNUE,
+                    'le passage désigné est un index de `regles.passages` (le premier vaut 0), et il doit exister');
+            }
+
+            return;
+        }
+
         if ($type === 'sortir') {
             return; // la sortie (`sortie`, ou l'entrée quand elle vaut `null`) est déjà validée comme accès
         }
@@ -2507,6 +2673,120 @@ final class ValidationCampagne
      * (`DemarreurQueteConstruite`, `quetes.participants`). La classe doit être EXIGÉE par la campagne
      * (`prerequis_heros`) : sans quoi un groupe sans elle atteindrait une quête qu'il ne peut pas jouer.
      */
+    /**
+     * FUSION DE SALLES (lot E4, *Frozen Horror* q. 10 K : « The Ice Gremlin treasure room tile is placed over the two small
+     * rooms to make one larger room ») — `regles.salles_fusionnees: [[a, b]]`. Chaque paire : deux salles DISTINCTES du plateau,
+     * OUVERTES, qui se TOUCHENT par un bord (un mur commun à effacer), et qu'aucune autre paire ne réclame. La première porte
+     * le nom ; la seconde est absorbée (`$this->porteuses`, lue par `salleEn()`). Une salle spéciale ne fusionne pas.
+     */
+    private function sallesFusionnees(mixed $valeur, string $chemin, array $quete): void
+    {
+        if (!$this->sallesPosees) {
+            return; // le plateau est déjà refusé : rien à comparer
+        }
+        if (!is_array($valeur) || !array_is_list($valeur)) {
+            $this->refuser($chemin, self::TYPE_INVALIDE, 'une liste de paires de salles est attendue : [[a, b]]');
+
+            return;
+        }
+
+        $speciales = array_column((array) ($quete['salles_speciales'] ?? []), 'id');
+        $dejaPris = [];
+        foreach ($valeur as $i => $paire) {
+            $position = "$chemin.$i";
+            if (!is_array($paire) || count($paire) !== 2 || !array_is_list($paire) || !is_string($paire[0]) || !is_string($paire[1])
+                || $paire[0] === $paire[1]) {
+                $this->refuser($position, self::VALEUR_INVALIDE, 'deux salles distinctes, par leur identifiant : [a, b]');
+                continue;
+            }
+
+            $valides = true;
+            foreach ([$paire[0], $paire[1]] as $k => $id) {
+                $ici = "$position.$k";
+                if (in_array($id, $speciales, true) || $this->salleNommee($id) === null) {
+                    $this->refuser($ici, self::SALLE_INCONNUE, "« $id » n'est pas une salle du plateau (une salle spéciale ne fusionne pas)");
+                    $valides = false;
+                } elseif ($this->ouvertesFiables && !isset($this->ouvertes[$id])) {
+                    $this->refuser($ici, self::VALEUR_INVALIDE, "« $id » est une salle fermée : on ne fusionne que des salles ouvertes");
+                    $valides = false;
+                } elseif (isset($dejaPris[$id])) {
+                    $this->refuser($ici, self::VALEUR_INVALIDE, "« $id » fusionne déjà avec une autre salle : une salle n'a qu'une fusion");
+                    $valides = false;
+                }
+            }
+            if (!$valides) {
+                continue;
+            }
+
+            [$a, $b] = $paire;
+            if (!Salles::touchent($this->salleNommee($a), $this->salleNommee($b))) {
+                $this->refuser($position, self::VALEUR_INVALIDE, "« $a » et « $b » ne se touchent pas par un bord : il n'y a pas de mur commun à effacer");
+                continue;
+            }
+
+            $dejaPris[$a] = $dejaPris[$b] = true;
+            $this->porteuses[$b] = $a;
+        }
+    }
+
+    /** La salle DU PLATEAU de cet identifiant (les salles spéciales de la quête exclues), ou `null`. */
+    private function salleNommee(string $id): ?array
+    {
+        foreach ($this->salles as $salle) {
+            if ($salle['id'] === $id) {
+                return $salle;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * GLISSER UN MEUBLE (lot E4, *Crypt of Perpetual Darkness* q. 5 D, q. 8 F, q. 9 C) : l'index d'un meuble posé, une
+     * direction (`COTES`), et une case d'arrivée qui reste dans SA salle (ou dans le même couloir). Un meuble qui sortirait de
+     * sa salle ne se glisse pas. Une glissade ne se joue qu'au PREMIER niveau de la note : `glissadeBloquee()` la lit avant
+     * toute consommation, et une glissade imbriquée (`jet`, `offre`, `sinon`…) n'aurait pas cette garde.
+     */
+    private function glissade(array $quete, array $effet, string $position): void
+    {
+        if (!preg_match('/\.notes\.\d+\.alors\.\d+$/', $position)) {
+            $this->refuser($position, self::VALEUR_INVALIDE, 'glisser_meuble se joue au premier niveau de la note, pas dans un jet ni une offre');
+
+            return;
+        }
+        $this->indexDe($quete, 'mobilier', $effet['mobilier'] ?? null, "$position.mobilier");
+        $direction = $effet['direction'] ?? null;
+        if (!is_string($direction) || !in_array($direction, self::COTES, true)) {
+            $this->refuser("$position.direction", self::VALEUR_INVALIDE, 'n, e, s ou o : la direction du glissement');
+
+            return;
+        }
+
+        $index = $effet['mobilier'] ?? null;
+        $meuble = is_int($index) ? ($quete['mobilier'][$index] ?? null) : null;
+        $type = is_array($meuble) ? ($this->catalogue->index('mobilier')[$meuble['slug'] ?? ''] ?? null) : null;
+        if (!is_array($meuble) || $type === null) {
+            return; // un meuble inconnu est déjà refusé par `indexDe()` ou `meuble()`
+        }
+
+        [$dx, $dy] = \App\Partie\MoteurMobilier::DIRECTIONS_GLISSEMENT[$direction];
+        [$l, $h] = self::empriseMeuble((int) $type->largeur, (int) $type->hauteur, (int) ($meuble['rotation'] ?? 0));
+        $salleDeLaPiece = $this->salleEn((int) $meuble['x'], (int) $meuble['y']);
+        foreach (Grille::cellulesEmprise((int) $meuble['x'] + $dx, (int) $meuble['y'] + $dy, $l, $h) as $c) {
+            if (!$this->dansPlateau($c['x'], $c['y'])) {
+                $this->refuser($position, self::HORS_PLATEAU, "la pièce glissée sortirait du plateau en ($c[x], $c[y])");
+
+                return;
+            }
+            if ($this->salleEn($c['x'], $c['y']) !== $salleDeLaPiece) {
+                $this->refuser($position, self::MOBILIER_HORS_SALLE,
+                    "glisser « {$type->nom} » d'une case sort de sa salle en ({$c['x']}, {$c['y']}) : un meuble ne quitte pas sa salle");
+
+                return;
+            }
+        }
+    }
+
     private function regles(array $quete, string $chemin, array $document): void
     {
         if (!array_key_exists('regles', $quete)) {
@@ -2518,6 +2798,11 @@ final class ValidationCampagne
             return;
         }
         $this->cles($regles, $position, [], self::CLES_REGLES);
+
+        // Lot E4 (*Frozen Horror* q. 10 K) : deux salles voisines qui n'en font qu'une — avant `portes()`, qui lit `salleEn()`.
+        if (array_key_exists('salles_fusionnees', $regles)) {
+            $this->sallesFusionnees($regles['salles_fusionnees'], self::chemin($position, 'salles_fusionnees'), $quete);
+        }
 
         if (array_key_exists('marche_ferme', $regles) && !is_bool($regles['marche_ferme'])) {
             $this->refuser(self::chemin($position, 'marche_ferme'), self::TYPE_INVALIDE, 'true ou false est attendu');
@@ -2737,9 +3022,35 @@ final class ValidationCampagne
             }
         }
         // Lot E2 (First Light q. 9, 10) : deux règles booléennes — l'entrée par une porte secrète, la relance de l'Esprit.
-        foreach (['bonus_porte_secrete', 'relance_esprit'] as $cleBool) {
+        // Lot E4 : `tables_du_sorcier` (Dread Moon p. 3) — la table du sorcier de la quête soigne qui fouille la salle (`TableDuSorcier`).
+        foreach (['bonus_porte_secrete', 'relance_esprit', 'tables_du_sorcier'] as $cleBool) {
             if (array_key_exists($cleBool, $regles) && $regles[$cleBool] !== true) {
                 $this->refuser(self::chemin($position, $cleBool), self::TYPE_INVALIDE, 'true est attendu (ou la clé absente)');
+            }
+        }
+        // Lot E4 (Frozen Horror p. 4, q. 10 K) : le repaire des voleurs — `{salle, objets?}` : une salle ouverte de la quête, et
+        // les objets qui y reviennent (slugs du catalogue ; absents = tout le butin) (`RepaireDesVoleurs`).
+        if (array_key_exists('repaire_des_voleurs', $regles)) {
+            $ici = self::chemin($position, 'repaire_des_voleurs');
+            if (($repaire = $this->enObjet($regles['repaire_des_voleurs'], $ici)) !== null) {
+                $this->cles($repaire, $ici, ['salle'], ['objets']);
+                $salle = $repaire['salle'] ?? null;
+                if (! is_string($salle) || $salle === '') {
+                    $this->refuser("$ici.salle", self::TYPE_INVALIDE, 'un identifiant de salle est attendu');
+                } elseif ($this->ouvertesFiables && ! isset($this->ouvertes[$salle])) {
+                    $this->refuser("$ici.salle", self::SALLE_INCONNUE, "« $salle » n'est pas une salle ouverte de cette quête");
+                } elseif (in_array($salle, (array) ($regles['sans_fouille'] ?? []), true)) {
+                    $this->refuser("$ici.salle", self::VALEUR_INVALIDE, "« $salle » ne se fouille pas (sans_fouille) : le butin des voleurs n'y serait jamais repris");
+                }
+                if (array_key_exists('objets', $repaire)) {
+                    if (! is_array($repaire['objets']) || ! array_is_list($repaire['objets']) || $repaire['objets'] === []) {
+                        $this->refuser("$ici.objets", self::TYPE_INVALIDE, 'une liste non vide de slugs d\'objets est attendue (ou la clé absente : tout le butin)');
+                    } else {
+                        foreach ($repaire['objets'] as $k => $slug) {
+                            $this->slugCatalogue($repaire['objets'], (string) $k, "$ici.objets", 'objets');
+                        }
+                    }
+                }
             }
         }
         // Lot E2 (First Light q. 10 A) : la salle des morts — une salle ouverte, et les morts-vivants nommés (slugs de monstres).
@@ -2802,7 +3113,9 @@ final class ValidationCampagne
                 if (($passage = $this->enObjet($p, "$ici.$k")) === null) {
                     continue;
                 }
-                $this->cles($passage, "$ici.$k", ['a', 'b'], ['si_drapeau']);
+                // Lot E4 (Mage of the Mirror q. 9 B ; Dread Moon q. 7 G, q. 9 C) : `si_porte` — le héros qui passe porte l'objet ;
+                // `sens_unique` — on ne repasse pas de `b` vers `a` ; `miroir` — les deux bouts se dessinent comme des miroirs.
+                $this->cles($passage, "$ici.$k", ['a', 'b'], ['si_drapeau', 'si_porte', 'sens_unique', 'miroir']);
                 foreach (['a', 'b'] as $bout) {
                     if (($case = $this->enObjet($passage[$bout] ?? null, "$ici.$k.$bout")) !== null) {
                         $this->cles($case, "$ici.$k.$bout", self::CLES_CASE);
@@ -2810,6 +3123,19 @@ final class ValidationCampagne
                     }
                 }
                 $this->nomDeDrapeau($passage, 'si_drapeau', "$ici.$k");
+                if (array_key_exists('si_porte', $passage)) {
+                    $this->slugCatalogue($passage, 'si_porte', "$ici.$k", 'objets');
+                }
+                foreach (['sens_unique', 'miroir'] as $cleBool) {
+                    if (array_key_exists($cleBool, $passage) && ! is_bool($passage[$cleBool])) {
+                        $this->refuser("$ici.$k.$cleBool", self::TYPE_INVALIDE, 'true ou false est attendu');
+                    }
+                }
+                // Un passage qui ne mène qu'à lui-même ne mène nulle part : refus nommé.
+                if (is_array($passage['a'] ?? null) && is_array($passage['b'] ?? null)
+                    && ($passage['a']['x'] ?? null) === ($passage['b']['x'] ?? null) && ($passage['a']['y'] ?? null) === ($passage['b']['y'] ?? null)) {
+                    $this->refuser("$ici.$k.b", self::VALEUR_INVALIDE, 'les deux bouts d\'un passage sont la même case');
+                }
             }
         }
         // Lot E2 : les cases où l'on ne s'arrête pas (First Light q. 3 A, l'Œil de Mentor) — des cases du plateau.
@@ -3325,8 +3651,22 @@ final class ValidationCampagne
             if ($degats !== null && $avecSort) {
                 $this->refuser("$ici.degats", self::VALEUR_INVALIDE, 'un piège qui lance un sort fait les dégâts du sort');
             }
+            // Lot E4 (*Rise of the Dread Moon* q. 7 C) : `sauf_porte` — l'objet qui épargne l'ouvreur ; `introuvable` et
+            // `indesarmable` — ni trouvé par la fouille des pièges, ni désarmable (« This trap cannot be detected or disarmed »).
+            if (array_key_exists('sauf_porte', $coffre)) {
+                $this->slugCatalogue($coffre, 'sauf_porte', $ici, 'objets');
+            }
+            foreach (['introuvable', 'indesarmable'] as $cleBool) {
+                if (array_key_exists($cleBool, $coffre) && ! is_bool($coffre[$cleBool])) {
+                    $this->refuser("$ici.$cleBool", self::TYPE_INVALIDE, 'true ou false est attendu');
+                }
+            }
             if (array_key_exists('toute_la_salle', $coffre) && $coffre['toute_la_salle'] !== true) {
                 $this->refuser("$ici.toute_la_salle", self::TYPE_INVALIDE, 'true est attendu (ou la clé absente)');
+            } elseif (($coffre['toute_la_salle'] ?? false) === true && $avecSort) {
+                // Lot E4 : un piège qui lance un sort (Sommeil) touche les héros qu'il désigne (`sort_cibles`), pas des dégâts
+                // pour toute la salle.
+                $this->refuser("$ici.toute_la_salle", self::VALEUR_INVALIDE, 'un piège qui lance un sort vise les héros de son sort (sort_cibles), pas des dégâts pour toute la salle');
             } elseif (($coffre['toute_la_salle'] ?? false) === true && $degats === null) {
                 $this->refuser("$ici.degats", self::VALEUR_INVALIDE, 'pour toute la salle, écrire les dégâts');
             }
@@ -3535,6 +3875,31 @@ final class ValidationCampagne
     }
 
     /** Un slug de catalogue : il doit exister dans la couche (`catalogue_inconnu`, nommé). */
+    /**
+     * Lot E4 (2026-11-28) — `si_porte` : un slug d'objet, ou une LISTE non vide de slugs (le héros les porte TOUS : les deux
+     * moitiés d'une clé d'onyx, G0053 q. 6 A). Chaque slug passe le même contrôle de catalogue que `slugCatalogue()`.
+     */
+    private function porteurs(array $objet, string $cle, string $chemin): void
+    {
+        $valeur = $objet[$cle] ?? null;
+
+        if (! is_array($valeur)) {
+            $this->slugCatalogue($objet, $cle, $chemin, 'objets');
+
+            return;
+        }
+
+        if ($valeur === [] || ! array_is_list($valeur)) {
+            $this->refuser(self::chemin($chemin, $cle), self::VALEUR_INVALIDE, 'un slug d\'objet, ou une liste non vide de slugs');
+
+            return;
+        }
+
+        foreach ($valeur as $rang => $slug) {
+            $this->slugCatalogue(['slug' => $slug], 'slug', self::chemin($chemin, $cle).".$rang", 'objets');
+        }
+    }
+
     private function slugCatalogue(array $objet, string $cle, string $chemin, string $couche, bool $nullable = false): ?string
     {
         $valeur = $this->texte($objet, $cle, $chemin, nullable: $nullable);
@@ -3624,7 +3989,8 @@ final class ValidationCampagne
     {
         foreach ($this->salles as $salle) {
             if (Salles::contientCase($salle, $x, $y)) {
-                return $salle['id'];
+                // Une salle absorbée par une fusion (lot E4) est la salle qui la porte.
+                return $this->porteuses[$salle['id']] ?? $salle['id'];
             }
         }
 

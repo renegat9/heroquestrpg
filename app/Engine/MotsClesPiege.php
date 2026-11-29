@@ -61,7 +61,21 @@ final class MotsClesPiege
         ],
         'declencheur' => [
             'lecteur' => 'App\Partie\MoteurPieges::declencherSurCase() + App\Partie\MoteurPieges::jetonsEmbrasementLegaux() + App\Partie\AssembleurCarte::placerPieges()',
-            'libelle' => 'nomme la résolution propre au piège : ouverture de trésor, ouragan, embrasement différé',
+            'libelle' => 'nomme la résolution propre au piège : ouverture de trésor, ouverture de porte (armé, il part à l\'ouverture à la main, jamais à la marche), ouragan, embrasement différé',
+        ],
+        // CHAUSSE-TRAPPES CACHÉES (*Rise of the Dread Moon* p. 3, lot E4) : « do not place a hidden caltrops tile on the board
+        // unless a hero moves onto the caltrops square and triggers it ». Posée dans la couche `chausse_trappes` avec `cachee`
+        // (`CarteConstruite`), jamais dans `pieges` : c'est `tronquerSurChausseTrappes()` — le point de passage unique d'un pas
+        // sur des chausse-trappes — qui la lit, pour les héros seulement.
+        'chausse_trappes' => [
+            'lecteur' => 'App\Partie\ResolveurTour::tronquerSurChausseTrappes()',
+            'libelle' => 'une chausse-trappe cachée : un jet de dé de combat, un bouclier blanc laisse passer, sinon le pas s\'arrête (sans dégât, sans fin de tour), héros seuls',
+        ],
+        // SOMMEIL DU COFFRE (*Spirit Queen's Torment* p. 7, lot E4) : « a Sleep spell is cast on up to two of the heroes in
+        // this room » — le nombre de héros de la salle que le sort touche (`sort_dread`, lu par `CoffresPieges::declencher()`).
+        'sort_cibles' => [
+            'lecteur' => 'App\Partie\Classique\CoffresPieges::declencher()',
+            'libelle' => 'lance son sort de Dread sur jusqu\'à N héros de la salle, et non sur le seul fouilleur (le Sommeil)',
         ],
         'aleatoire' => [
             'lecteur' => 'App\Partie\MoteurPieges::tirerIssueAleatoire()',
@@ -113,7 +127,7 @@ final class MotsClesPiege
         ],
         'sort_dread' => [
             'lecteur' => 'App\Partie\MoteurPieges::declencherEphemere() + App\Partie\MoteurDread::lancerSortDePiege()',
-            'libelle' => 'lance sur le fouilleur le sort de Dread NOMMÉ, lu au catalogue (Boule de Flammes)',
+            'libelle' => 'lance le sort de Dread NOMMÉ, lu au catalogue : un sort de dégâts sur le fouilleur (Boule de Flammes), un sort de contrôle sur les héros de la salle (Sommeil, `sort_cibles`)',
         ],
         'saut_long' => [
             'lecteur' => 'App\Partie\MoteurFosseLongue::sautsLongs() + App\Partie\MoteurFosseLongue::sautLongLegal()',

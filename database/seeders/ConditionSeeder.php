@@ -51,6 +51,7 @@ class ConditionSeeder extends Seeder
         'Paralysé' => "Paralysé pendant 3 tours : il ne peut ni se déplacer, ni attaquer, ni défendre.",
         'Évanescent' => "Il ne peut que se déplacer et ouvrir les portes : ni attaque, ni fouille, ni désamorçage, ni sort. Il ne déclenche pas les pièges, et ni attaques ni sorts ne l'atteignent.",
         'Insensible au feu' => "La prochaine attaque de feu magique (sort, piège ou monstre) n'a aucun effet sur lui (Potion de résistance au feu).",
+        "Insensible à l'acide" => "Aucun dégât d'acide (Souffle acide, Mare d'acide) ne l'atteint, jusqu'à la fin de la quête (Huile d'immunité à l'acide).",
         'Résistance arcanique' => "Le prochain sort qui lui infligerait des dégâts est sans effet (Potion de résistance à la magie).",
         'Esprit vif' => "Il peut lancer deux sorts pendant ce tour (Potion de prédisposition magique).",
         "Pas d'araignée" => "Il traverse sans gêne les cases à mobilier, le terrain entravant, les figures et les fosses révélées, jusqu'au premier point de dégâts subi.",
@@ -250,6 +251,10 @@ class ConditionSeeder extends Seeder
             // ligne.
             ['nom' => 'Insensible au feu', 'type' => 'physique', 'duree_defaut' => 0,
                 'effet' => ['immunite_degat' => 'feu', 'fin' => 'premier_coup_absorbe']],
+            // Lot E4 (*Crypt of Perpetual Darkness* q. 10 A) : posée par l'huile, dure la quête (`DureeEffet::FIN_DE_QUETE`, lue
+            // sur la POTION source — pas de clé `fin` ici, elle ne serait lue par personne).
+            ['nom' => "Insensible à l'acide", 'type' => 'physique', 'duree_defaut' => 0,
+                'effet' => ['immunite_degat' => 'acide']],
             ['nom' => 'Résistance arcanique', 'type' => 'physique', 'duree_defaut' => 0,
                 'effet' => ['annule_prochain_sort_degats' => true, 'fin' => 'premier_sort_absorbe']],
             ['nom' => 'Esprit vif', 'type' => 'physique', 'duree_defaut' => 0,

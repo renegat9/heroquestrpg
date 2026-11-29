@@ -142,6 +142,8 @@ const VALEURS = {
         ouverture_tresor: "à l'ouverture d'un trésor",
         hurricane: "au passage d'un héros : l'ouragan le repousse",
         fireburst_differe: "au passage d'un héros : explose au tour du MJ",
+        // Lot E4 : un piège de porte part à l'OUVERTURE à la main de sa porte, jamais à la marche.
+        ouverture_porte: "à l'ouverture de la porte à la main, si le piège n'est pas désamorcé",
     },
     detection: { fouille_du_tresor: 'à la fouille du trésor' },
     desarmage_special: { lame_balanciere: 'lame balancière : se neutralise par un geste précis' },
@@ -228,7 +230,8 @@ export function effetVersChips(effet) {
     const RENDUES_A_PART_2 = new Set(['zone_lames', 'reaction']);
     // Pièges du plan des restes (2026-10-29) : des valeurs STRUCTURÉES que le repli générique rendait « [object Object] »
     // (vu à l'écran dans le guide le 2026-10-30), et deux clés qu'il rendait en mot brut (« mare : oui »).
-    const RENDUES_A_PART_3 = new Set(['saut_long', 'dans_la_fosse', 'mare', 'sort_dread']);
+    // Lot E4 : `sort_cibles` (le Sommeil d'un coffre) et `chausse_trappes` (la chausse-trappe cachée) sont rendues plus bas.
+    const RENDUES_A_PART_3 = new Set(['saut_long', 'dans_la_fosse', 'mare', 'sort_dread', 'sort_cibles', 'chausse_trappes']);
     const IGNORE = new Set(['sort_id', 'sort_nom', ...NON_IMPLEMENTES, ...RENDUES_A_PART, ...RENDUES_A_PART_2, ...RENDUES_A_PART_3]);
     const chips = [];
 
@@ -264,8 +267,15 @@ export function effetVersChips(effet) {
         chips.push({ texte: 'Reste au sol, armée, après chaque passage' });
     }
     // Un piège qui LANCE un sort de Dread (coffre piégé de Spirit Queen's Torment).
+    // Lot E4 : un sort de CONTRÔLE (Sommeil) touche jusqu'à `sort_cibles` héros de la salle, et non le seul fouilleur.
     if (typeof effet.sort_dread === 'string') {
-        chips.push({ texte: `Lance le sort de Dread « ${effet.sort_dread} » sur le fouilleur, qui y résiste de ses dés rouges` });
+        chips.push({ texte: effet.sort_cibles
+            ? `Lance le sort de Dread « ${effet.sort_dread} » sur jusqu'à ${effet.sort_cibles} héros de la salle`
+            : `Lance le sort de Dread « ${effet.sort_dread} » sur le fouilleur, qui y résiste de ses dés rouges` });
+    }
+    // Lot E4 : une chausse-trappe CACHÉE — un jet, un bouclier blanc laisse passer, toute autre face arrête le pas, sans dégât.
+    if (effet.chausse_trappes === true) {
+        chips.push({ texte: 'Chausse-trappe cachée : un dé de combat, un bouclier blanc laisse passer, toute autre face arrête le pas (sans dégât)' });
     }
     // Un piège de lianes ESQUIVÉ par un bouclier blanc : son « sans défense » serait faux.
     const esquivable = effet.esquive_sur_bouclier === true;

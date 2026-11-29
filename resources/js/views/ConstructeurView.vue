@@ -213,6 +213,7 @@ function renommerSalle(salle, nouvel) {
         (q.notes ?? []).forEach((note) => {
             if (note.quand?.cible?.salle === ancien) note.quand.cible.salle = nouvel;
         });
+        if (q.regles?.repaire_des_voleurs?.salle === ancien) q.regles.repaire_des_voleurs.salle = nouvel;
     });
 }
 
@@ -346,6 +347,12 @@ function recaler(q, liste, i) {
             if (g.pres_du_meuble === i) delete g.pres_du_meuble; else if (g.pres_du_meuble > i) g.pres_du_meuble -= 1;
         });
     }
+    // Lot E4 (Wizards of Morcar q. 2 D) : un geste « au contact » d'une figure retirée n'a plus de figure ; les suivants se recalent.
+    if (liste === 'monstres') {
+        (q.gestes ?? []).forEach((g) => {
+            if (g.pres_de_la_figure === i) delete g.pres_de_la_figure; else if (g.pres_de_la_figure > i) g.pres_de_la_figure -= 1;
+        });
+    }
     // Lot E2 (First Light q. 2) : un portail posé sur la porte retirée disparaît ; les suivants se recalent.
     if (liste === 'portes' && Array.isArray(q.regles?.portails)) {
         q.regles.portails = q.regles.portails.filter((p) => p.porte !== i).map((p) => (p.porte > i ? { ...p, porte: p.porte - 1 } : p));
@@ -365,7 +372,8 @@ function recaler(q, liste, i) {
     // Lot E1 : l'effet `retirer_meuble` désigne un meuble par son index — même recalage qu'une porte.
     if (liste === 'mobilier') {
         (q.notes ?? []).forEach((note) => (note.alors ?? []).forEach((effet) => {
-            if (effet.effet !== 'retirer_meuble' || typeof effet.mobilier !== 'number') return;
+            // Lot E4 : `glisser_meuble` désigne son meuble de la même façon.
+            if (!['retirer_meuble', 'glisser_meuble'].includes(effet.effet) || typeof effet.mobilier !== 'number') return;
             if (effet.mobilier === i) effet.mobilier = -1; else if (effet.mobilier > i) effet.mobilier -= 1;
         }));
     }
@@ -385,7 +393,7 @@ function recaler(q, liste, i) {
                     }
                     return;
                 }
-                if (!['eveiller', 'retirer'].includes(effet.effet) || !Array.isArray(effet.monstres)) return;
+                if (!['eveiller', 'retirer', 'tomber', 'jouer_tour'].includes(effet.effet) || !Array.isArray(effet.monstres)) return;
                 effet.monstres = effet.monstres.filter((k) => k !== i).map((k) => (k > i ? k - 1 : k));
             });
         });
@@ -513,8 +521,10 @@ function clicQuete(evt) {
         }
         case 'depart':
         case 'sortie': {
+            // Lot E4 : « salle » ne vaut que pour le départ (une sortie reste un escalier ou une porte).
             const acces = choix.acces === 'porte'
                 ? { type: 'porte', ...bordDeSalle(q, x, y, cote), ...(outil.value === 'sortie' ? verrouChoisi(true) : {}) }
+                : choix.acces === 'salle' && outil.value === 'depart' ? { type: 'salle', x, y }
                 : { x, y };
             q[outil.value] = acces;
             return;
@@ -540,6 +550,8 @@ function changerTypeFin(type) {
     // Les clés de chaque type sont celles de la validation (`ValidationCampagne::CLES_FIN`) : « sortir » n'en a pas d'autre.
     quete.value.fin = type === 'drapeau' ? { type, drapeau: '', libelle }
         : type === 'sortir' || type === 'ramener' ? { type, libelle }
+        // Lot E4 : « passages » désigne un passage de `regles.passages` (le premier par défaut).
+        : type === 'passages' ? { type, passage: 0, libelle }
         : { type, cibles: [], libelle };
     // « ramener » (lot K5k) exige une charge : on en pose une à compléter, plutôt que de laisser un refus muet.
     if (type === 'ramener' && !quete.value.charge && !quete.value.captif) quete.value.charge = { nom: '', x: 0, y: 0 };
@@ -549,6 +561,7 @@ const LIBELLES_FIN = {
     drapeau: 'un drapeau posé par une note',
     sortir: 'trouver la sortie et quitter le donjon',
     ramener: 'ramener une charge ou un captif hors du donjon',
+    passages: 'chaque héros debout a franchi un passage (un miroir)',
 };
 // Lot K5k (R5) : `quete.charge` — l'objet encombrant à porter ; la clé disparaît quand on la retire.
 function basculerCharge(avec) {
@@ -779,6 +792,8 @@ const BOOLEENS_EFFET = {
     jet_defense: 'le héros lance ses dés de défense (chaque bouclier blanc pare un point)',
     si_absent_du_groupe: 'seulement si personne ne l\'a déjà',
     sauf_declencheur: 'sauf le héros qui déclenche',
+    // Lot E4 (Dread Moon q. 9 C) : la transformation d'UN Charme, par le seul héros qui agit.
+    du_heros: 'seulement le héros qui déclenche, et une seule pièce de son sac',
 };
 function basculerBooleen(objet, cle, avec) {
     if (avec) objet[cle] = true; else delete objet[cle];
@@ -870,7 +885,7 @@ function effetParDefaut(nom) {
             etapes: [{ alors: [{ effet: 'texte', texte: '' }] }, { alors: [{ effet: 'rejetons' }] }],
             // Lot E2 (First Light) : l'Oracle bénit par défaut.
             don: 'benediction',
-            parmi: (catalogues.value?.objets ?? []).slice(0, 2).map((o) => o.slug), mobilier: 0,
+            parmi: (catalogues.value?.objets ?? []).slice(0, 2).map((o) => o.slug), mobilier: 0, direction: 'n',
             // Lot E2 (Prophecy of Telor) : le sort de Dread appris, l'Esprit, l'objet de remplacement.
             sort: nom === 'invoquer'
                 ? ((vocab.value.sorts_d_invocation ?? []).includes('invocation-dorques') ? 'invocation-dorques' : (vocab.value.sorts_d_invocation ?? [])[0] ?? '')
@@ -917,6 +932,22 @@ function changerEffet(note, j, nom) {
 // Lot E1 : des effets imbriqués en JSON (issue d'un jet, « sinon ») — refusé s'il ne se lit pas, validé par le serveur.
 // Lot E1 : une règle de quête booléenne (`regles.<cle>: true`) — la clé disparaît quand elle est fausse, `regles` aussi.
 // Lot E2 : une règle de quête qui est une LISTE d'ids (`regles.<cle>: [id]`) — vide, la clé disparaît.
+// Lot E4 : les salles fusionnées d'une quête — paires `[a, b]` (la première porte le nom). Une paire qui ne tient pas (salle
+// fermée, pas voisine, salle déjà prise) est refusée par le SERVEUR, qui en dit la raison : l'écran ne la filtre pas.
+function ajouterFusion() {
+    const ouvertes = quete.value.salles_ouvertes ?? [];
+    if (ouvertes.length < 2) return;
+    poserRegle('salles_fusionnees', [...(quete.value.regles?.salles_fusionnees ?? []), [ouvertes[0], ouvertes[1]]]);
+}
+function changerFusion(k, cote, id) {
+    const liste = (quete.value.regles?.salles_fusionnees ?? []).map((p) => [...p]);
+    liste[k][cote] = id;
+    poserRegle('salles_fusionnees', liste);
+}
+function retirerFusion(k) {
+    const liste = (quete.value.regles?.salles_fusionnees ?? []).filter((_, i) => i !== k);
+    poserRegle('salles_fusionnees', liste.length ? liste : undefined);
+}
 function basculerListeRegle(cle, id, avec) {
     const q = quete.value;
     q.regles ??= {};
@@ -952,6 +983,10 @@ function ajouterGeste() {
 }
 function retirerGeste(i) {
     quete.value.gestes.splice(i, 1);
+    // Lot E4 : un geste « après » celui qu'on retire n'a plus de geste ; les suivants se recalent (comme `pres_du_meuble`).
+    quete.value.gestes.forEach((g) => {
+        if (g.apres_geste === i) delete g.apres_geste; else if (g.apres_geste > i) g.apres_geste -= 1;
+    });
     if (!quete.value.gestes.length) delete quete.value.gestes;
 }
 function changerEffetsGeste(geste, texte) {
@@ -1241,7 +1276,8 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                             </select>
                             <label v-if="outil === 'bloc'" class="cst-case" title="Un mur qui a l'air vrai ; un héros à son contact peut le toucher, et il se dissipe."><input v-model="choix.blocIllusoire" type="checkbox" /> mur illusoire</label>
                             <select v-if="outil === 'piege'" v-model="choix.piege" class="cst-input">
-                                <option v-for="m in (couches.pieges ?? []).filter((p) => !p.coffre)" :key="m.slug" :value="m.slug">{{ m.nom }}</option>
+                                <!-- Lot E4 : un piège de PORTE se pose sur une case d'une porte de la quête (la validation le refuse ailleurs). -->
+                                <option v-for="m in (couches.pieges ?? []).filter((p) => !p.coffre)" :key="m.slug" :value="m.slug">{{ m.nom }}{{ m.porte ? ' (sur une case de porte)' : '' }}</option>
                             </select>
                             <template v-if="outil === 'piege'">
                                 <label class="cst-case"><input v-model="choix.piegeIntrouvable" type="checkbox" /> introuvable</label>
@@ -1258,7 +1294,7 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                             <label v-if="outil === 'terrain'" class="cst-case"><input v-model="choix.terrainCache" type="checkbox" /> posée au premier pas</label>
                             <template v-if="outil === 'depart' || outil === 'sortie'">
                                 <select v-model="choix.acces" class="cst-input">
-                                    <option v-for="t in vocab.types_acces" :key="t" :value="t">{{ t === 'escalier' ? 'escalier (2×2, coin haut-gauche)' : 'porte (bord cliqué)' }}</option>
+                                    <option v-for="t in (outil === 'depart' ? vocab.types_depart : vocab.types_acces)" :key="t" :value="t">{{ t === 'escalier' ? 'escalier (2×2, coin haut-gauche)' : t === 'salle' ? 'salle (une case, sans escalier)' : 'porte (bord cliqué)' }}</option>
                                 </select>
                                 <button v-if="outil === 'sortie'" type="button" class="cst-btn ghost" @click="quete.sortie = null">Sortie = entrée</button>
                             </template>
@@ -1320,7 +1356,9 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                 <text v-for="(p, i) in quete.pieges" :key="`p${i}`" :x="p.x * CASE + CASE / 2" :y="p.y * CASE + 18" class="g-piege">▲</text>
                                 <text v-for="(t, i) in quete.terrain" :key="`t${i}`" :x="t.x * CASE + CASE / 2" :y="t.y * CASE + 18" class="g-terrain" :class="{ cachee: t.cachee }">≈</text>
                                 <template v-if="quete.depart">
-                                    <rect v-if="quete.depart.type !== 'porte'" :x="quete.depart.x * CASE + 1" :y="quete.depart.y * CASE + 1" :width="2 * CASE - 2" :height="2 * CASE - 2" class="g-entree" />
+                                    <!-- Lot E4 : un départ dans une salle n'a ni escalier ni porte : une case marquée, rien de plus. -->
+                                    <rect v-if="quete.depart.type !== 'porte' && quete.depart.type !== 'salle'" :x="quete.depart.x * CASE + 1" :y="quete.depart.y * CASE + 1" :width="2 * CASE - 2" :height="2 * CASE - 2" class="g-entree" />
+                                    <rect v-else-if="quete.depart.type === 'salle'" :x="quete.depart.x * CASE + 1" :y="quete.depart.y * CASE + 1" :width="CASE - 2" :height="CASE - 2" class="g-entree" />
                                     <line v-else v-bind="ligneBord(quete.depart.x, quete.depart.y, quete.depart.cote)" class="g-porte-entree" />
                                 </template>
                                 <template v-if="quete.sortie">
@@ -1403,6 +1441,21 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                 <label v-for="id in quete.salles_ouvertes" :key="`cv${id}`" class="cst-case">
                                     <input type="checkbox" :checked="(quete.regles?.crevasse ?? []).includes(id)" @change="basculerListeRegle('crevasse', id, $event.target.checked)" /> {{ id }}
                                 </label>
+                                <!-- Lot E4 (Frozen Horror q. 10 K) : deux salles voisines qui n'en font qu'une. La première porte le nom ; la seconde
+                                     reste désignable. Une porte entre elles n'a plus de sens : le mur commun disparaît. -->
+                                <div v-if="quete.salles_ouvertes.length" class="cst-ligne">
+                                    <span class="cst-lbl">Salles fusionnées (la première porte le nom) :</span>
+                                    <span v-for="(paire, k) in (quete.regles?.salles_fusionnees ?? [])" :key="`sf${k}`" class="cst-ligne">
+                                        <select :value="paire[0]" class="cst-input" @change="changerFusion(k, 0, $event.target.value)">
+                                            <option v-for="id in quete.salles_ouvertes" :key="`sfa${id}`" :value="id">{{ id }}</option>
+                                        </select>
+                                        <select :value="paire[1]" class="cst-input" @change="changerFusion(k, 1, $event.target.value)">
+                                            <option v-for="id in quete.salles_ouvertes" :key="`sfb${id}`" :value="id">{{ id }}</option>
+                                        </select>
+                                        <button type="button" class="cst-icone" title="Retirer la fusion" @click="retirerFusion(k)"><MSym n="close" :size="16" /></button>
+                                    </span>
+                                    <button type="button" class="cst-btn ghost" :disabled="quete.salles_ouvertes.length < 2" @click="ajouterFusion()"><MSym n="add" :size="14" /> fusion</button>
+                                </div>
                                 <!-- Lot E2 : les richesses elfiques (F7539 p. 5) — vide retire la clé. -->
                                 <label class="cst-case" title="La première fouille du trésor d'une salle à coffre qu'aucune note ne nomme rapporte cet or (The Mage of the Mirror : 200).">
                                     Or d'un coffre sans note :
@@ -1584,6 +1637,32 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                     <input type="checkbox" :checked="quete.regles?.relance_esprit === true" @change="poserRegle('relance_esprit', $event.target.checked ? true : undefined)" />
                                     Relance d'un jet d'Esprit
                                 </label>
+                                <!-- Lot E4 (Dread Moon p. 3) : la table du sorcier — qui fouille la salle, s'il est elfe ou porte le Charme lunaire, gagne 1 PV et 1 PM. -->
+                                <label class="cst-case" title="Une table du sorcier de la quête : qui fouille le trésor de sa salle, s'il est elfe ou porte le Charme lunaire, regagne 1 point de Corps et 1 d'Esprit (en plus de la fouille).">
+                                    <input type="checkbox" :checked="quete.regles?.tables_du_sorcier === true" @change="poserRegle('tables_du_sorcier', $event.target.checked ? true : undefined)" />
+                                    Tables du sorcier : 1 PV et 1 PM à la fouille (elfe ou Charme lunaire)
+                                </label>
+                                <!-- Lot E4 (Frozen Horror p. 4, q. 10 K) : le repaire des voleurs — {salle, objets?}. -->
+                                <label class="cst-case" title="Un objet volé dont le voleur (Gremlin des glaces…) sort de la vue n'est pas perdu : il est rangé dans cette salle, et le héros qui en fouille le trésor le reprend. Sans objet nommé, tout le butin y va.">
+                                    <input type="checkbox" :checked="!!quete.regles?.repaire_des_voleurs"
+                                        @change="poserRegle('repaire_des_voleurs', $event.target.checked ? { salle: quete.salles_ouvertes[0] ?? '' } : undefined)" />
+                                    Repaire des voleurs
+                                </label>
+                                <span v-if="quete.regles?.repaire_des_voleurs" class="cst-ligne">
+                                    <select v-model="quete.regles.repaire_des_voleurs.salle" class="cst-input">
+                                        <option v-for="sa in quete.salles_ouvertes" :key="`rdv${sa}`" :value="sa">{{ sa }}</option>
+                                    </select>
+                                    <span class="cst-sous">objets :</span>
+                                    <span v-if="!quete.regles.repaire_des_voleurs.objets" class="cst-sous">tout le butin</span>
+                                    <span v-for="slug in quete.regles.repaire_des_voleurs.objets ?? []" :key="`rdvo${slug}`" class="cst-puce">{{ nomDe('objets', slug) }}
+                                        <button type="button" class="cst-icone" title="Retirer"
+                                            @click="(() => { const r = quete.regles.repaire_des_voleurs; r.objets = r.objets.filter((x) => x !== slug); if (!r.objets.length) delete r.objets; })()"><MSym n="close" :size="12" /></button>
+                                    </span>
+                                    <select class="cst-input" @change="$event.target.value && (quete.regles.repaire_des_voleurs.objets = [...(quete.regles.repaire_des_voleurs.objets ?? []), $event.target.value]); $event.target.value = ''">
+                                        <option value="">+ objet…</option>
+                                        <option v-for="o in catalogues.objets ?? []" :key="`rdvc${o.slug}`" :value="o.slug">{{ o.nom }}</option>
+                                    </select>
+                                </span>
                                 <!-- Lot E2 (First Light q. 10 A) : la salle des morts. -->
                                 <label class="cst-case" title="Un mort-vivant qui tomberait dans cette salle lance un dé rouge, +1 par autre mort-vivant de la salle : à 6 ou plus, il est épargné.">
                                     <input type="checkbox" :checked="!!quete.regles?.salle_des_morts"
@@ -1646,6 +1725,20 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                         <span class="cst-sous">à</span> <input v-model.number="pa.b.x" type="number" min="0" class="cst-input cst-num" title="x" /><input v-model.number="pa.b.y" type="number" min="0" class="cst-input cst-num" title="y" />
                                         <button type="button" class="cst-icone" title="Choisir sur la carte" @click="pointer(pa.b, `le passage n° ${k + 1}, second bout`)"><MSym n="pin_drop" :size="16" /></button>
                                         <label>si le drapeau <input :value="pa.si_drapeau ?? ''" class="cst-input" placeholder="(toujours)" @change="$event.target.value.trim() ? (pa.si_drapeau = $event.target.value.trim()) : delete pa.si_drapeau" /></label>
+                                        <!-- Lot E4 (Mage of the Mirror q. 9 B ; Dread Moon q. 7 G) : un MIROIR se dessine sur ses deux bouts, se traverse (et ne se passe pas), et peut
+                                             n'ouvrir qu'à celui qui porte un objet, dans un seul sens. Sans « porte », tout héros passe (l'activation par un drapeau). -->
+                                        <label class="cst-case" title="Un miroir : dessiné sur ses deux bouts, et traversé (« Traverser le miroir »).">
+                                            <input type="checkbox" :checked="pa.miroir === true" @change="$event.target.checked ? (pa.miroir = true) : delete pa.miroir" /> miroir
+                                        </label>
+                                        <label class="cst-case" title="Le passage ne se prend que de « de » vers « à » (pas de retour).">
+                                            <input type="checkbox" :checked="pa.sens_unique === true" @change="$event.target.checked ? (pa.sens_unique = true) : delete pa.sens_unique" /> sens unique
+                                        </label>
+                                        <label>s'il porte
+                                            <select :value="pa.si_porte ?? ''" class="cst-input" @change="$event.target.value ? (pa.si_porte = $event.target.value) : delete pa.si_porte">
+                                                <option value="">(peu importe)</option>
+                                                <option v-for="o in catalogues.objets" :key="`pso${o.slug}`" :value="o.slug">{{ o.nom }}</option>
+                                            </select>
+                                        </label>
                                         <button type="button" class="cst-icone" title="Retirer" @click="quete.regles.passages.splice(k, 1); if (!quete.regles.passages.length) poserRegle('passages', undefined)"><MSym n="close" :size="16" /></button>
                                     </span>
                                     <button type="button" class="cst-icone" title="Ajouter un passage" @click="quete.regles.passages.push({ a: { x: 0, y: 0 }, b: { x: 1, y: 0 } })"><MSym n="add" :size="16" /></button>
@@ -1839,6 +1932,26 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                                 @change="$event.target.value === '' ? delete g.pres_du_meuble : (g.pres_du_meuble = Number($event.target.value))">
                                                 <option value="">n'importe où dans la salle</option>
                                                 <option v-for="(mb, j) in quete.mobilier" :key="`gem${j}`" :value="j">au contact : {{ nomDe('mobilier', mb.slug) }} ({{ mb.x }}, {{ mb.y }})</option>
+                                            </select>
+                                            <!-- Lot E4 (Wizards of Morcar q. 2 D : « Any hero adjacent to Ragnar ») : seulement au contact d'une figure posée par l'auteur. -->
+                                            <select v-if="(quete.monstres ?? []).length" :value="g.pres_de_la_figure ?? ''" class="cst-input" title="seulement au contact de cette figure"
+                                                @change="$event.target.value === '' ? delete g.pres_de_la_figure : (g.pres_de_la_figure = Number($event.target.value))">
+                                                <option value="">n'importe où dans la salle</option>
+                                                <option v-for="(fg, j) in quete.monstres" :key="`gef${j}`" :value="j">au contact : {{ nomDe('monstres', fg.slug) }} ({{ fg.x }}, {{ fg.y }})</option>
+                                            </select>
+                                            <!-- Lot E4 (Dread Moon q. 9 C, l'établi) : seulement à qui porte l'objet nommé — « any hero adjacent to the Alchemist's Bench can transform one Lunar Charm ». -->
+                                            <select :value="g.si_porte ?? ''" class="cst-input" title="seulement au héros qui porte cet objet"
+                                                @change="$event.target.value ? (g.si_porte = $event.target.value) : delete g.si_porte">
+                                                <option value="">(peu importe)</option>
+                                                <option v-for="o in catalogues.objets" :key="`gsp${o.slug}`" :value="o.slug">s'il porte : {{ o.nom }}</option>
+                                            </select>
+                                            <!-- Lot E4 (Jungles of Delthrak q. 11 E) : seulement au contact d'une MARE (terrain posé dans la quête, slug « mare »). -->
+                                            <label v-if="(quete.terrain ?? []).some((t) => t.slug === 'mare')" class="cst-case"><input type="checkbox" :checked="g.pres_de_la_mare === true" @change="$event.target.checked ? (g.pres_de_la_mare = true) : delete g.pres_de_la_mare" /> au contact de la mare</label>
+                                            <!-- Lot E4 (même source : « if a hero attempts to drink more than once ») : seulement après un autre geste de la quête, à qui l'a déjà fait. -->
+                                            <select v-if="(quete.gestes ?? []).length > 1" :value="g.apres_geste ?? ''" class="cst-input" title="seulement à qui a déjà fait ce geste"
+                                                @change="$event.target.value === '' ? delete g.apres_geste : (g.apres_geste = Number($event.target.value))">
+                                                <option value="">(sans suite : chaque héros)</option>
+                                                <option v-for="k in (quete.gestes ?? []).map((_, n) => n).filter((n) => n !== i)" :key="`gea${k}`" :value="k">après le geste n° {{ k }} : {{ quete.gestes[k].libelle || '(sans libellé)' }}</option>
                                             </select>
                                             <label>si le drapeau <input :value="g.si_drapeau ?? ''" class="cst-input" placeholder="(toujours)" @change="$event.target.value.trim() ? (g.si_drapeau = $event.target.value.trim()) : delete g.si_drapeau" /></label>
                                             <label>sauf si <input :value="g.sauf_drapeau ?? ''" class="cst-input" placeholder="(aucun)" @change="$event.target.value.trim() ? (g.sauf_drapeau = $event.target.value.trim()) : delete g.sauf_drapeau" /></label>
@@ -2071,6 +2184,14 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                     </select>
                                 </label>
                                 <label v-if="quete.fin?.type === 'drapeau'">Drapeau <input v-model="quete.fin.drapeau" class="cst-input" /></label>
+                                <!-- Lot E4 (Dread Moon q. 9 C : « When all heroes have passed through the Mirror Gates, the quest ends ») -->
+                                <label v-if="quete.fin?.type === 'passages'">Passage
+                                    <select v-model.number="quete.fin.passage" class="cst-input">
+                                        <option v-for="(pa, k) in (quete.regles?.passages ?? [])" :key="`fpa${k}`" :value="k">n° {{ k }} : ({{ pa.a.x }}, {{ pa.a.y }}) ↔ ({{ pa.b.x }}, {{ pa.b.y }})</option>
+                                    </select>
+                                </label>
+                                <span v-if="quete.fin?.type === 'passages' && !(quete.regles?.passages ?? []).length" class="cst-sous">Aucun passage : ajoutez-en un dans les règles de la quête (Passages d'un pas).</span>
+                                <span v-else-if="quete.fin?.type === 'passages'" class="cst-sous">La quête est gagnée au dernier franchissement, par le dernier héros debout : elle ne demande pas de revenir à l'escalier.</span>
                                 <span v-else-if="quete.fin?.type === 'sortir'" class="cst-sous">La sortie de la quête est ouverte dès le départ ; la quête est gagnée quand le dernier héros debout l'a franchie.</span>
                                 <span v-else-if="quete.fin?.type === 'ramener' && quete.charge" class="cst-sous">La sortie est ouverte dès le départ ; la quête est gagnée si la charge est sortie avec le dernier héros debout, perdue sinon.</span>
                                 <span v-else-if="quete.fin?.type === 'ramener'" class="cst-sous">La quête est gagnée quand le dernier héros debout est sorti ; la récompense n'est versée que si le captif est ramené vivant sur la sortie.</span>
@@ -2127,6 +2248,14 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                 </select>
                                 <label>dégâts fixes <input :value="c.degats ?? ''" type="number" min="1" max="10" class="cst-input cst-num" placeholder="—" @change="changerOptionnel(c, 'degats', $event.target.value)" /></label>
                                 <label class="cst-case"><input type="checkbox" :checked="c.toute_la_salle === true" @change="$event.target.checked ? (c.toute_la_salle = true) : delete c.toute_la_salle" /> toute la salle</label>
+                                <!-- Lot E4 (Dread Moon q. 7 C) : « sans le Charme, 2 PV » — l'objet qui épargne l'ouvreur ; le piège ni trouvé ni désarmable. -->
+                                <select :value="c.sauf_porte ?? ''" class="cst-input" title="Le coffre ne frappe pas qui porte cet objet"
+                                    @change="$event.target.value ? (c.sauf_porte = $event.target.value) : delete c.sauf_porte">
+                                    <option value="">frappe tout le monde</option>
+                                    <option v-for="o in catalogues.objets" :key="`cps${o.slug}`" :value="o.slug">sauf s'il porte : {{ o.nom }}</option>
+                                </select>
+                                <label class="cst-case" title="Aucune fouille des pièges ne le trouve : seul son ouverture le déclenche."><input type="checkbox" :checked="c.introuvable === true" @change="$event.target.checked ? (c.introuvable = true) : delete c.introuvable" /> introuvable</label>
+                                <label class="cst-case" title="Une fois trouvé, il ne se désamorce pas."><input type="checkbox" :checked="c.indesarmable === true" @change="$event.target.checked ? (c.indesarmable = true) : delete c.indesarmable" /> indésarmable</label>
                                 <button type="button" class="cst-icone" title="Retirer" @click="retirerCoffrePiege(k)"><MSym n="close" :size="16" /></button>
                             </div>
                             <!-- Lot TC (Against the Ogre Horde q. 1-3) : la quête-tournoi de World's End. -->
@@ -2282,6 +2411,14 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                             <option v-for="o in catalogues.objets" :key="o.slug" :value="o.slug">{{ o.nom }}</option>
                                         </select>
                                     </label>
+                                    <!-- Lot E4 (Dread Moon q. 7 C : « without wearing a Lunar Charm ») : la négation de « s'il porte ». -->
+                                    <label title="La note ne joue que si le héros qui déclenche NE porte PAS cet objet.">sauf s'il porte
+                                        <select :value="note.quand.sauf_porte ?? ''" class="cst-input"
+                                            @change="$event.target.value ? (note.quand.sauf_porte = $event.target.value) : delete note.quand.sauf_porte">
+                                            <option value="">(peu importe)</option>
+                                            <option v-for="o in catalogues.objets" :key="`sp${o.slug}`" :value="o.slug">{{ o.nom }}</option>
+                                        </select>
+                                    </label>
                                     <!-- Lot E2 : aucune figure active dans cette salle (Against the Ogre Horde q. 5 C). -->
                                     <label>si aucun monstre en
                                         <select :value="note.quand.si_sans_monstre ?? ''" class="cst-input"
@@ -2395,9 +2532,18 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                             <option v-if="effet.effet === 'ouvrir_porte' && (quete.sortie?.verrou || effet.porte === 'sortie')" value="sortie">la porte de sortie (verrouillée)</option>
                                         </select>
                                         <label v-else-if="p === 'nom'">{{ LIBELLES_PARAM[p] }} <input v-model="effet.nom" class="cst-input" /></label>
+                                        <!-- Lot E4 (Jungles of Delthrak q. 11 E) : la clé qui relie un gain de maximum à sa reprise (un texte, pas un nombre). -->
+                                        <label v-else-if="p === 'cle'">Clé du gain (la même pour le reprendre) <input :value="effet.cle ?? ''" class="cst-input" placeholder="source" @change="$event.target.value.trim() ? (effet.cle = $event.target.value.trim()) : delete effet.cle" /></label>
                                         <!-- Lot E1 : le meuble retiré (index de `quete.mobilier`). -->
                                         <select v-else-if="p === 'mobilier'" v-model.number="effet.mobilier" class="cst-input">
                                             <option v-for="(m, k) in quete.mobilier" :key="k" :value="k">meuble {{ k }} — {{ nomDe('mobilier', m.slug) }} ({{ m.x }}, {{ m.y }})</option>
+                                        </select>
+                                        <!-- Lot E4 (Crypt of Perpetual Darkness) : le sens du glissement d'une case, vu sur la carte. Une case libre est exigée à l'arrivée. -->
+                                        <select v-else-if="p === 'direction'" v-model="effet.direction" class="cst-input" title="Le sens du glissement, vu sur la carte">
+                                            <option value="n">vers le nord (haut)</option>
+                                            <option value="e">vers l'est (droite)</option>
+                                            <option value="s">vers le sud (bas)</option>
+                                            <option value="o">vers l'ouest (gauche)</option>
                                         </select>
                                         <!-- Lot E2 (First Light q. 6) : les deux camps de la bataille, des monstres POSÉS par leur index. -->
                                         <div v-else-if="(p === 'heros' || p === 'zargon') && effet.effet === 'bataille'" class="cst-ligne">
@@ -2407,9 +2553,11 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                             </label>
                                         </div>
                                         <!-- 2026-11-20 : `eveiller` désigne des monstres POSÉS par leur index — ceux qui sont inactifs. -->
-                                        <div v-else-if="p === 'monstres' && (effet.effet === 'eveiller' || effet.effet === 'retirer')" class="cst-ligne">
-                                            <span class="cst-sous">{{ effet.effet === 'retirer' ? 'Figures qui quittent le plateau :' : 'Monstres à éveiller (les monstres posés « inactif ») :' }}</span>
-                                            <label v-for="(m, k) in quete.monstres" v-show="effet.effet === 'retirer' || m.inactif === true || effet.monstres.includes(k)" :key="`ev${k}`" class="cst-case">
+                                        <div v-else-if="p === 'monstres' && (effet.effet === 'eveiller' || effet.effet === 'retirer' || effet.effet === 'tomber' || effet.effet === 'jouer_tour')" class="cst-ligne">
+                                            <!-- Lot E4 (Dread Moon q. 6 D, « crumble to dust ») : tomber, sans être frappée — ce n'est pas quitter le plateau. -->
+                                            <!-- Lot E4 (Spirit Queen q. 5 B, « the undead take a turn before the heroes ») : jouer leur tour MAINTENANT. -->
+                                            <span class="cst-sous">{{ effet.effet === 'retirer' ? 'Figures qui quittent le plateau :' : effet.effet === 'tomber' ? 'Figures qui tombent (sans être frappées) :' : effet.effet === 'jouer_tour' ? 'Figures qui jouent leur tour maintenant, avant les héros :' : 'Monstres à éveiller (les monstres posés « inactif ») :' }}</span>
+                                            <label v-for="(m, k) in quete.monstres" v-show="effet.effet !== 'eveiller' || m.inactif === true || effet.monstres.includes(k)" :key="`ev${k}`" class="cst-case">
                                                 <input type="checkbox" :checked="effet.monstres.includes(k)" @change="basculerEveil(effet, k, $event.target.checked)" /> {{ k }} · {{ m.nom ?? nomDe('monstres', m.slug) }}
                                             </label>
                                             <span v-if="effet.effet === 'eveiller' && !quete.monstres.some((m) => m.inactif === true)" class="cst-sous">aucun : cochez « Inactif » dans le profil d'un monstre posé (Règles des livrets).</span>
@@ -2465,6 +2613,8 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                         </template>
                                         <template v-else-if="p === 'y' && effet.effet === 'invoquer'" />
                                         <!-- Lot E2 (Spirit Queen q. 8 B) : le soin — un nombre de points, ou « tout » ; vide = la jauge n'est pas soignée. -->
+                                        <!-- Lot E4 (Jungles of Delthrak q. 11 E) : le maximum gagné, en points (1 ou plus) ; vide = ce maximum ne bouge pas. -->
+                                        <label v-else-if="(p === 'body' || p === 'mind') && effet.effet === 'maximum'">{{ p === 'body' ? 'Corps' : 'Esprit' }} au maximum, de + <input :value="effet[p] ?? ''" type="number" min="1" class="cst-input cst-num" @change="$event.target.value ? (effet[p] = Number($event.target.value)) : delete effet[p]" /></label>
                                         <label v-else-if="(p === 'body' || p === 'mind') && effet.effet === 'soigner'">{{ p === 'body' ? 'Corps' : 'Esprit' }}
                                             <input :value="effet[p] ?? ''" class="cst-input cst-num" placeholder="tout / 2"
                                                 @change="$event.target.value.trim() === '' ? delete effet[p] : (effet[p] = $event.target.value.trim() === 'tout' ? 'tout' : Number($event.target.value))" />

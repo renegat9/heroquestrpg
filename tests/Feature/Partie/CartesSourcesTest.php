@@ -103,7 +103,12 @@ it('n\'admet aucune arme, armure ou artefact SANS carte source', function () {
     // des cartes de TRÉSOR sans prix de boutique, `rarete: unique` pour les
     // exclure du marché, mais aucune ligne `config/cartes.php` — ce ne sont
     // pas des cartes d'armurerie.
-    $horsPaquets = ['Fiole de soin', "Potion d'alchimie", 'Potion de charme'];
+    // Lot E4 (2026-11-28), trois pièces de LIVRET sans carte d'armurerie, nommées ici et dans le contrat : la Cotte de mailles
+    // elfique (*Mage of the Mirror* p. 8, récompense : « magical elven chain mail armor » — aucune carte ne la porte), le Tome du
+    // sorcier (*Prophecy of Telor* p. 6) et l'Huile d'immunité à l'acide (*Crypt of Perpetual Darkness* p. 13). Leur texte donne
+    // la valeur : elles ne sont pas inventées, mais elles n'ont pas de carte à confronter.
+    $horsPaquets = ['Fiole de soin', "Potion d'alchimie", 'Potion de charme',
+        'Cotte de mailles elfique', 'Tome du sorcier', "Huile d'immunité à l'acide"];
 
     // Les consommables `unique` du paquet d'artefacts comptent aussi.
 

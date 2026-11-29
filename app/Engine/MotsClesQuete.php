@@ -131,8 +131,10 @@ final class MotsClesQuete
             'signale_par' => 'ResolveurTour::resoudreFouilleTresor()',
             'libelle' => 'un héros fouille le trésor de la salle',
         ],
+        // `cases` (lot E4, *Mage of the Mirror* q. 9 B : « When the hero with lunarium moves adjacent to the mirror ») : un héros
+        // qui entre sur l'une des cases désignées — les voisines d'un miroir, pour l'activer.
         self::ENTREE => [
-            'cibles' => ['salle', 'case'],
+            'cibles' => ['salle', 'case', 'cases'],
             'signale_par' => 'ResolveurTour::resoudre()',
             'libelle' => 'un héros entre dans la salle, ou passe sur la case',
         ],
@@ -263,6 +265,13 @@ final class MotsClesQuete
      */
     public const EVEILLER = 'eveiller';
 
+    /**
+     * JOUER TOUR (lot E4, *Spirit Queen's Torment* p. 8, quête 5 note B : « the undead take a turn before the heroes ») : les
+     * figures désignées (`monstres`, des rangs de `quete.monstres`) jouent leur tour MAINTENANT, avant les héros — le patron de
+     * l'embuscade (`ResolveurTour::declencherEmbuscade()`), sans la révélation. Lecteur : `NotesDeQuete::effetJouerTour()`.
+     */
+    public const JOUER_TOUR = 'jouer_tour';
+
     /** E6 — un bloc de pierre tombe sur une case LIBRE et la ferme pour la quête (lot K5b). */
     public const BLOC = 'bloc';
 
@@ -335,6 +344,22 @@ final class MotsClesQuete
 
     /** Lot E1 — un meuble posé disparaît (« the bookcase crumbles to dust », la statue qui s'anime : avec une `apparition`). */
     public const RETIRER_MEUBLE = 'retirer_meuble';
+
+    /**
+     * Lot E4 (2026-11-28) — un meuble posé GLISSE d'une case dans une direction (`n|e|s|o`), la place qu'il quitte se
+     * dégage : la porte ou le passage qu'il cachait se révèle par la note même (`reveler_porte`, joué APRÈS). Sources :
+     * *Crypt of Perpetual Darkness* q. 5 D (« slide the desk up … reveal the secret door behind it »), q. 8 F (« slide the
+     * chair down to reveal the secret passage »), q. 9 C (« slide the throne one space to reveal the passage behind it »).
+     * Une case d'arrivée occupée ne laisse pas glisser : la note reste armée (voir `NotesDeQuete::signaler()`).
+     */
+    public const GLISSER_MEUBLE = 'glisser_meuble';
+
+    /**
+     * Lot E4 (*Rise of the Dread Moon* q. 6 D : « The mummy will crumble to dust if a hero enters the room with a Lunar Charm ») —
+     * des figures posées tombent SANS qu'un héros les frappe : vaincues, sans prime ni relèvement, mais la note `mort` les compte.
+     * Ce n'est pas `retirer` : une figure qui quitte le plateau (fuite) ne tombe pas.
+     */
+    public const TOMBER = 'tomber';
 
     /** Lot E1 — une porte se ferme et disparaît (« the two doors close and disappear », F5815 q. 5) : murée pour la quête. */
     public const MURER_PORTE = 'murer_porte';
@@ -434,6 +459,22 @@ final class MotsClesQuete
      */
     public const BATAILLE = 'bataille';
 
+    /**
+     * Lot E4 (2026-11-28, *Jungles of Delthrak* q. 11 E : « 5: The hero's maximum number of Mind Points increases by 1. 6: The hero's
+     * maximum number of Body Points increases by 1. ») — le MAXIMUM de Corps et/ou d'Esprit du héros qui déclenche augmente, à jamais
+     * pour la campagne (`personnages.pv_body_max` / `pv_mind_max`) ; la valeur courante ne bouge pas. Le gain est noté sous `cle`
+     * dans les drapeaux de la quête, pour qu'une note le reprenne. Lecteur : `NotesDeQuete::effetMaximum()`.
+     */
+    public const MAXIMUM = 'maximum';
+
+    /**
+     * Lot E4 (2026-11-28, même source : « If a hero attempts to drink more than once, the effects of any previous sacred blessing
+     * are reversed ») — reprend au héros qui déclenche les gains de maximum notés sous `cle` dans cette quête : le maximum redescend
+     * (jamais sous 1), la valeur courante se borne à lui. Ce qu'un SOIN a rendu n'est pas repris : le livret ne dit pas comment
+     * défaire un soin (écrit dans `NotesDeQuete::effetReprendreMaximum()`). Lecteur : `NotesDeQuete::effetReprendreMaximum()`.
+     */
+    public const REPRENDRE_MAXIMUM = 'reprendre_maximum';
+
     /** Les effets qui en contiennent d'autres (`alors`, `issues[].alors`, `etapes[].alors`, `sinon`) : jamais imbriqués l'un dans l'autre. */
     public const EFFETS_COMPOSES = [self::OFFRE, self::JET, self::EN_ORDRE];
 
@@ -454,6 +495,7 @@ final class MotsClesQuete
         self::JET => ['parametres' => ['issues'], 'optionnels' => ['des'], 'lecteur' => 'effetJet', 'libelle' => 'lancer des dés : l\'issue choisit les effets'],
         self::RETIRER => ['parametres' => ['monstres'], 'optionnels' => [], 'lecteur' => 'effetRetirer', 'libelle' => 'retirer des figures du plateau (fuite, disparition)'],
         self::RETIRER_MEUBLE => ['parametres' => ['mobilier'], 'optionnels' => [], 'lecteur' => 'effetRetirerMeuble', 'libelle' => 'retirer un meuble'],
+        self::GLISSER_MEUBLE => ['parametres' => ['mobilier', 'direction'], 'optionnels' => [], 'lecteur' => 'effetGlisserMeuble', 'libelle' => 'glisser un meuble d\'une case (la place qu\'il quitte se dégage)'],
         self::MURER_PORTE => ['parametres' => ['porte'], 'optionnels' => [], 'lecteur' => 'effetMurerPorte', 'libelle' => 'murer une porte (elle se ferme et disparaît)'],
         self::RETIRER_BLOC => ['parametres' => ['x', 'y'], 'optionnels' => [], 'lecteur' => 'effetRetirerBloc', 'libelle' => 'retirer un bloc'],
         self::LIBERER_CAPTIF => ['parametres' => [], 'optionnels' => [], 'lecteur' => 'effetLibererCaptif', 'libelle' => 'libérer le captif de la quête'],
@@ -470,7 +512,8 @@ final class MotsClesQuete
         self::DEGATS => ['parametres' => ['body'], 'optionnels' => ['sur_jet', 'avec_casque', 'toute_la_salle', 'tous_les_heros', 'jet_defense', 'reduit_par_six'], 'lecteur' => 'effetDegats', 'libelle' => 'blesser le héros'],
         self::DRAPEAU => ['parametres' => ['nom'], 'optionnels' => ['campagne'], 'lecteur' => 'effetDrapeau', 'libelle' => 'poser un drapeau de quête'],
         self::OUVRIR_PORTE => ['parametres' => ['porte'], 'optionnels' => [], 'lecteur' => 'effetOuvrirPorte', 'libelle' => 'ouvrir une porte'],
-        self::EVEILLER => ['parametres' => ['monstres'], 'optionnels' => [], 'lecteur' => 'effetEveiller', 'libelle' => 'éveiller des figures inactives'],
+        self::EVEILLER => ['parametres' => ['monstres'], 'optionnels' => [], 'lecteur' => 'effetEveiller', 'libelle' => 'éveiller des figures désignées encore endormies'],
+        self::JOUER_TOUR => ['parametres' => ['monstres'], 'optionnels' => [], 'lecteur' => 'effetJouerTour', 'libelle' => 'faire jouer leur tour aux figures désignées, avant les héros'],
         self::BLOC => ['parametres' => ['x', 'y'], 'optionnels' => [], 'lecteur' => 'effetBloc', 'libelle' => 'faire tomber un bloc'],
         self::REVELER_PORTE => ['parametres' => ['porte'], 'optionnels' => [], 'lecteur' => 'effetRevelerPorte', 'libelle' => 'révéler une porte secrète'],
         self::TELEPORTER => ['parametres' => ['x', 'y'], 'optionnels' => ['destinations_d6'], 'lecteur' => 'effetTeleporter', 'libelle' => 'téléporter le héros'],
@@ -479,7 +522,10 @@ final class MotsClesQuete
         self::OUBLIER_SORTS_DREAD => ['parametres' => [], 'optionnels' => [], 'lecteur' => 'effetOublierSortsDread', 'libelle' => 'faire oublier aux héros les sorts de Dread appris'],
         self::ESPRIT => ['parametres' => ['points'], 'optionnels' => [], 'lecteur' => 'effetEsprit', 'libelle' => 'gagner ou perdre des points d\'Esprit (total du héros)'],
         self::ESPRIT_D_ORIGINE => ['parametres' => [], 'optionnels' => [], 'lecteur' => 'effetEspritDOrigine', 'libelle' => 'ramener l\'Esprit des héros au total d\'avant la campagne'],
-        self::REMPLACER_OBJET => ['parametres' => ['slug', 'par'], 'optionnels' => [], 'lecteur' => 'effetRemplacerObjet', 'libelle' => 'changer un objet en un autre chez qui le possède'],
+        // `du_heros` (lot E4, *Dread Moon* q. 9 C : « a Lunar Charm can be transformed into lunarium ») : seul le héros qui déclenche,
+        // et UNE seule pièce de son inventaire — « transform one Lunar Charm » — au lieu de tous les porteurs de la quête.
+        self::REMPLACER_OBJET => ['parametres' => ['slug', 'par'], 'optionnels' => ['du_heros'], 'lecteur' => 'effetRemplacerObjet', 'libelle' => 'changer un objet en un autre chez qui le possède'],
+        self::TOMBER => ['parametres' => ['monstres'], 'optionnels' => [], 'lecteur' => 'effetTomber', 'libelle' => 'faire tomber des figures posées, sans héros pour les frapper'],
         self::AVANCER_SUR_CHEMIN => ['parametres' => ['des'], 'optionnels' => [], 'lecteur' => 'effetAvancerSurChemin', 'libelle' => 'faire avancer le héros sur le chemin imposé (dés)'],
         self::METAMORPHOSER => ['parametres' => ['en', 'pv_body'], 'optionnels' => ['sauf_declencheur'], 'lecteur' => 'effetMetamorphoser', 'libelle' => 'changer les héros en monstres (dés, Corps plafonné, sans sorts)'],
         self::RENDRE_FORME => ['parametres' => [], 'optionnels' => [], 'lecteur' => 'effetRendreForme', 'libelle' => 'rendre aux héros leur forme et tout leur Corps'],
@@ -497,6 +543,9 @@ final class MotsClesQuete
         self::EN_ORDRE => ['parametres' => ['etapes'], 'optionnels' => [], 'lecteur' => 'effetEnOrdre', 'libelle' => 'jouer l\'étape suivante, une à la fois et dans l\'ordre'],
         self::REJETONS => ['parametres' => [], 'optionnels' => ['nombre'], 'lecteur' => 'effetRejetons', 'libelle' => 'accrocher des Spawnling à la fiche du héros (son tour s\'arrête)'],
         self::INVOQUER => ['parametres' => ['sort'], 'optionnels' => ['x', 'y'], 'lecteur' => 'effetInvoquer', 'libelle' => 'lancer un sort d\'invocation de Dread (les figures surgissent près du héros, ou de la case)'],
+        // Lot E4 (2026-11-28) : le maximum d'un héros, gagné sous `cle` et repris sous la même `cle` (le Gardien du réservoir).
+        self::MAXIMUM => ['parametres' => ['cle'], 'optionnels' => ['body', 'mind'], 'lecteur' => 'effetMaximum', 'libelle' => 'augmenter le maximum de Corps ou d\'Esprit du héros (la valeur courante ne bouge pas)'],
+        self::REPRENDRE_MAXIMUM => ['parametres' => ['cle'], 'optionnels' => [], 'lecteur' => 'effetReprendreMaximum', 'libelle' => 'reprendre au héros les gains de maximum notés sous cette clé'],
     ];
 
     /**

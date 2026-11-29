@@ -1581,7 +1581,8 @@ final class JournalCombat
                 'ton' => ! empty($a['epargne']) ? 'subit' : 'succes']],
             'bonus_porte_secrete' => [['texte' => ($a['nom'] ?? $acteurNom).' surgit par la porte secrète : un dé d\'attaque de plus ce tour-ci', 'ton' => 'succes']],
             'relance_esprit' => [$this->info(($a['nom'] ?? $acteurNom).' relance son jet d\'Esprit (une fois dans la quête)')],
-            'passage_d_un_pas' => [$this->info(($a['nom'] ?? $acteurNom).' se glisse par le passage secret')],
+            // Un miroir (lot E4) se traverse : le fil ne dit pas « se glisse » d'une glace.
+            'passage_d_un_pas' => [$this->info(($a['nom'] ?? $acteurNom).(! empty($a['miroir']) ? ' traverse le miroir' : ' se glisse par le passage secret'))],
             'bataille_diriger' => [$this->info(($a['nom'] ?? $acteurNom).' prend la tête de '.($a['monstre'] ?? 'un guerrier'))],
             'bataille_coup' => $this->ligneBataille($a),
             'bataille_finie' => [['texte' => ($a['vainqueur'] ?? null) === 'heros'
@@ -3979,6 +3980,25 @@ final class JournalCombat
         // annoncé une chute qui n'a pas eu lieu.
         if (($a['type'] ?? null) === 'piege_ignore') {
             return [$this->info(($a['personnage'] ?? $acteurNom).' traverse '.($a['piege'] ?? 'la fosse').' sans y tomber')];
+        }
+
+        // LOT E4 — PIÈGE DE PORTE (`contexte: porte`) : la porte qui s'ouvre à la main se dit ; ce que la quête en fait (l'autre
+        // porte, les figures qui jouent) s'annonce ensuite, par les notes et par les actions des figures.
+        if (($a['contexte'] ?? null) === 'porte') {
+            $nomHeros = $a['personnage']['nom'] ?? $acteurNom;
+
+            return [['texte' => ($a['piege']['nom'] ?? 'Un piège de porte')." se déclenche à l'ouverture de la porte, par {$nomHeros} !", 'ton' => 'subit']];
+        }
+
+        // LOT E4 — CHAUSSE-TRAPPES (`contexte: pas`) : un jet de dé de combat. Un bouclier blanc laisse le pas continuer ; toute
+        // autre face l'arrête, sans dégât et sans fin de tour. Un effet qui arrête un pas se dit, comme tout autre.
+        if (($a['contexte'] ?? null) === 'pas') {
+            $nom = $a['personnage']['nom'] ?? $a['monstre'] ?? $acteurNom;
+            $piege = $a['piege']['nom'] ?? 'des chausse-trappes';
+
+            return [['texte' => ! empty($a['arret'])
+                ? "{$nom} marche sur {$piege} : le pas s'arrête"
+                : "{$nom} marche sur {$piege} et garde son pas (bouclier blanc)", 'ton' => 'info']];
         }
 
         // CARTE « HAZARD! » du deck : sa phrase est celle de la carte, et elle dit

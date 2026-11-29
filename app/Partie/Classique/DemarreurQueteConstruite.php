@@ -233,6 +233,8 @@ final class DemarreurQueteConstruite
                     'libelle' => (string) data_get($queteDoc, 'fin.libelle'),
                     // Fin « drapeau » : le drapeau qu'une note doit poser (`Quete::OBJECTIF_DRAPEAU`).
                     'drapeau' => data_get($queteDoc, 'fin.drapeau'),
+                    // Fin « passages » (lot E4) : l'index du passage que chaque héros debout doit avoir franchi.
+                    'passage' => data_get($queteDoc, 'fin.passage'),
                 ],
                 // Par où l'on entre et par où l'on sort (escalier ou porte), figés ici : `Quete::sortieDuDonjon()`.
                 'acces' => $produit['acces'],
@@ -325,6 +327,9 @@ final class DemarreurQueteConstruite
                     }
                     $this->sorts->reinitialiserQuete($groupe, $personnage);
                     $this->sorts->dissiperEffetsACompteur($personnage);
+                    // LA QUÊTE D'AVANT EST FINIE — victoire (`FinDeQueteConstruite::regler()`), défaite ou retraite (rien ne l'y
+                    // dit) : ce qui durait « jusqu'à la fin de la quête » (l'huile d'immunité à l'acide, lot E4) tombe ici, annoncé.
+                    $this->sorts->expirerBuffs($personnage, \App\Engine\DureeEffet::FIN_DE_QUETE);
                 }
 
                 $quete->etatsPersonnages()->create([

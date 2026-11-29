@@ -1100,9 +1100,9 @@ class ObjetSeeder extends Seeder
             ['nom' => 'Clé de cristal', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
                 'boite' => 'horreur_des_glaces', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
             // CLÉ D'ONYX (*Spirit Queen's Torment*, p. 17, note C : « This onyx exit door can only be opened with the onyx key »).
-            // Ses deux moitiés (note A : une gargouille vaincue révèle une moitié) ne sont PAS des objets : aucune mécanique
-            // d'assemblage n'existe. Le constructeur donne la clé entière par une note `morts` sur les deux gargouilles (proposition
-            // de modélisation, à valider par René).
+            // Ses deux moitiés (note A : une gargouille vaincue révèle une moitié) sont des objets depuis le lot E4 (`moitie-de-cle-
+            // donyx-1` et `-2`, plus bas) : réunies par un héros qui les porte toutes deux, elles deviennent cette clé (note `entree`
+            // sur les cases de la porte, `remplacer_objet` + `detruire_objet`, décision écrite dans le contrat).
             ['nom' => "Clé d'onyx", 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
                 'boite' => 'spirit_queen', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
             // CLÉ DE CUIVRE (*Spirit Queen's Torment*, p. 23, note C : « The Orc gives the heroes the copper key, which they need
@@ -1140,11 +1140,72 @@ class ObjetSeeder extends Seeder
             // est `quand.si_porte`, tenu par `NotesDeQuete::conditionRemplie()`.
             ['nom' => 'Charme lunaire', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
                 'boite' => 'dread_moon', 'effet' => ['hors_marche' => true]],
+            // LUNARIUM (*Rise of the Dread Moon* p. 16, quête 9 : « a Lunar Charm can be transformed into lunarium at an Alchemist's
+            // Bench » ; « a hero must coat themselves with one Lunar Charm's worth of lunarium » pour passer les Mirror Gates).
+            // *Mage of the Mirror* p. 4 (« Lunarium Flask ») en donne la même substance, « the only means of opening a mirror entry » :
+            // une seule ligne. ⚠ non trouvé : aucun prix imprimé → `prix_base` 0, `hors_marche`, rareté `unique`. Pas de
+            // `objet_de_quete` : le livret ne dit pas qu'il quitte le sac. Lecteurs : `quand.si_porte` / `gestes[].si_porte`, et le
+            // passage `regles.passages[].si_porte` du miroir (`Classique\PassagesDUnPas`).
+            ['nom' => 'Lunarium', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'dread_moon', 'effet' => ['hors_marche' => true]],
             // CARTE DE GLORDRIN (*First Light*, quête 4, note G, page 17 : « You find a secret compartment in the desk. Within is the
             // Map of Glordrin »). La quête 5 la fait servir (page 19 : « The architect's chart will lead you straight to the secret
             // doors ») : elle traverse la quête, donc pas de `objet_de_quete`. Sa note de la quête 5 n'est pas relue (texte OCR).
             ['nom' => 'Carte de Glordrin', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
                 'boite' => 'first_light', 'effet' => ['hors_marche' => true]],
+            // ----- Objets des livrets, lot E4 (2026-11-28) : la mécanique neuve et le geste qui exige l'objet porté -----
+            // Aucun prix imprimé pour ces pièces (⚠ non trouvé) : `prix_base` 0, `hors_marche`, rareté `unique`. Une exception
+            // NOMMÉE de `CartesSourcesTest` pour les trois qui sont des armures ou des consommables sans carte d'armurerie.
+            //
+            // COTTE DE MAILLES ELFIQUE (*Mage of the Mirror* F7539 p. 8, récompense de la quête 1 : « a set of magical elven chain
+            // mail armor. This armor gives the Elf two extra Defend dice. It may be combined with a helmet and shield. »). Emplacement
+            // « armure » : elle occupe le corps, comme la cotte ordinaire — le texte ne nomme que le casque et le bouclier, qui ont
+            // leur propre emplacement, et ne la cumule avec aucune autre armure de corps. Tag `armure_elfe`, que la seule classe Elfe
+            // possède. `metallique` : « chain mail », comme la cotte de base.
+            ['nom' => 'Cotte de mailles elfique', 'categorie' => 'armure', 'rarete' => 'unique', 'metallique' => true, 'prix_base' => 0,
+                'emplacement' => 'armure', 'tag_equipement' => 'armure_elfe', 'boite' => 'mage_du_miroir',
+                'effet' => ['des_defense' => 2, 'hors_marche' => true]],
+            // TOME DU SORCIER (*Prophecy of Telor* G0052 p. 6, quête 3, note D : « The first player to search for treasure finds a
+            // sorcerer's tome. One spellcaster may read it and regain all their spells for this quest. »). Un consommable lu UNE fois
+            // par un lanceur : `restaure_sorts: true` = TOUS les sorts épuisés (Parchemin de Sorts, `MotsClesEquipement`). Le tag
+            // `livre_lanceur` est celui des cinq classes qui lancent (`MoteurSorts::LANCEURS`) ; un autre héros ne le reçoit pas
+            // (`MoteurPotions::boire()`, garde de classe). Elle ne sert que cette quête : `objet_de_quete`.
+            ['nom' => 'Tome du sorcier', 'categorie' => 'consommable', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'consommable',
+                'tag_equipement' => 'livre_lanceur', 'boite' => 'prophecy_telor',
+                'effet' => ['restaure_sorts' => true, 'cible' => 'heros_adjacent', 'hors_marche' => true, 'objet_de_quete' => true]],
+            // HUILE D'IMMUNITÉ À L'ACIDE (*Crypt of Perpetual Darkness* G1798 p. 13, quête 10, salle A : « an oil of acid immunity which
+            // allows one hero to avoid the effects of acid damage for an entire quest »). Un héros la boit ; la protection dure TOUTE
+            // la quête (`duree: fin_de_quete`, `DureeEffet::FIN_DE_QUETE`) : elle ne se rompt pas au premier coup absorbé comme la
+            // Potion de résistance au feu. Elle tombe au dénouement ou au départ de la quête suivante.
+            ['nom' => "Huile d'immunité à l'acide", 'categorie' => 'consommable', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'consommable',
+                'boite' => 'crypte_tenebres',
+                'effet' => ['immunite_degat' => 'acide', 'duree' => 'fin_de_quete', 'condition_appliquee' => "Insensible à l'acide",
+                    'cible' => 'heros_adjacent', 'hors_marche' => true, 'objet_de_quete' => true]],
+            // MOITIÉS DE CLÉ D'ONYX (*Spirit Queen's Torment* G0053 p. 17, quête 6, note A : « Each of the squares marked A contains one
+            // inanimate Gargoyle […] When defeated, the stone rubble reveals half of an onyx key. The two halves fit together and open
+            // the locked exit door at C. »). Une gargouille vaincue révèle une moitié ; les deux réunies deviennent la Clé d'onyx.
+            // Décrites à l'identique dans le livret : numérotées (1) et (2) ici, sans autre nom. Objets de quête.
+            ['nom' => "Moitié de clé d'onyx (1)", 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'spirit_queen', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            ['nom' => "Moitié de clé d'onyx (2)", 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'spirit_queen', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // LYS NETHERBLOOM (*Jungles of Delthrak* F9907 p. 39, quête 14, voie B : « Only after the great beast is defeated may the
+            // heroes touch the netherbloom lily to its heartseed and destroy it. »). Objet de quête, sans effet propre : c'est le geste
+            // (`quete.gestes`, `si_porte`) qui le fait servir, une fois le Scion vaincu.
+            ['nom' => 'Lys netherbloom', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'jungles_delthrak', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // ANNEAU DU SERMENT (*Wizards of Morcar* G1504 p. 19 : « You escape to the basement floor of the guild […] Find Ragnar. Show
+            // him this. Remind him he is oath-sworn to the King. »). Mentor le remet après cette évasion ; il se montre à Ragnar depuis
+            // une case voisine (quête 2, note D). Le point exact où la note le remet se lit sur la page (décision de la note, pas du
+            // catalogue).
+            ['nom' => 'Anneau du serment', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'wizards_of_morcar', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
+            // CŒUR DE BRAK-FELLORN (*Wizards of Morcar* G1504 p. 33, quêtes 7 et 8, note E : « a coffer which holds a silver key and the
+            // beating heart of Brak-Fellorn. A hero adjacent to the chest can take an action to destroy the heart. »). Le fouilleur le
+            // prend ; c'est un héros qui le PORTE, au contact du coffre, qui le détruit (décision écrite : le texte ne dit pas qui le
+            // porte, et le moteur ne connaît que les objets portés). Objet de quête.
+            ['nom' => 'Cœur de Brak-Fellorn', 'categorie' => 'tresor', 'rarete' => 'unique', 'prix_base' => 0, 'emplacement' => 'sac',
+                'boite' => 'wizards_of_morcar', 'effet' => ['hors_marche' => true, 'objet_de_quete' => true]],
             ['nom' => 'Potion de soin mineur', 'categorie' => 'consommable', 'prix_base' => 200, 'emplacement' => 'consommable',
                 'effet' => ['soin_pv_body' => 2, 'cible' => 'heros_adjacent']],
             ['nom' => 'Potion de vitesse', 'categorie' => 'consommable', 'prix_base' => 200, 'emplacement' => 'consommable',

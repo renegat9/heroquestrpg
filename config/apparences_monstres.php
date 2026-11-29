@@ -95,6 +95,10 @@ return [
     // ----- The Mage of the Mirror (F7539) -----
     'Ogre' => 'un ogre', // F7539 p07 (« Ogre ») ; p11, « the ogres attack »
     'Loup géant' => 'un loup géant', // F7539 p06, « giant wolf figures » ; p07, légende « Giant Wolf »
+    // Lot E4 (2026-11-28) : F7539 PDF 6 (règle 15) — « Use the giant wolf figures for these accursed monsters ».
+    'Loup-garou' => 'un loup-garou, un grand loup aux yeux de braise, maudit par le Dread',
+    // Lot E4 (2026-11-28) : F9907 PDF 17, p. 33, note E — « Glittering skeletons … » ; « Use Blightweaver miniatures to represent them ».
+    'Gardien du réservoir' => 'un gardien squelettique du réservoir, aux fissures de cristal qui luisent',
     'Archimage elfe' => 'un archimage elfe', // F7539 p17, « Use the elven archmage figure »
 
     // ----- Rise of the Dread Moon (F6646) -----

@@ -49,9 +49,11 @@ final class Crevasse
             return null;
         }
         $index = Salles::indexDe((array) ($quete->carte?->grille['salles'] ?? []), $x, $y);
-        $id = $index === null ? null : data_get($quete->carte?->grille, "salles.{$index}.id");
+        // Une salle fusionnée répond à son nom OU à celui qu'elle absorbe : on rend le nom que la règle désigne (`Salles::nomsDe()`).
+        $salle = $index === null ? [] : (array) data_get($quete->carte?->grille, "salles.{$index}", []);
+        $designe = array_values(array_intersect(Salles::nomsDe($salle), $salles));
 
-        return in_array($id, $salles, true) ? $id : null;
+        return $designe[0] ?? null;
     }
 
     /**

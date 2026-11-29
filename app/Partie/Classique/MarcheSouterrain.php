@@ -51,7 +51,7 @@ final class MarcheSouterrain
         }
         $index = Salles::indexDe((array) ($quete->carte->grille['salles'] ?? []), (int) $etat->position_x, (int) $etat->position_y);
 
-        return $index !== null && data_get($quete->carte->grille, "salles.{$index}.id") === $id;
+        return $index !== null && Salles::designe((array) data_get($quete->carte->grille, "salles.{$index}", []), $id);
     }
 
     public function ouvert(?EtatPersonnageQuete $etat): bool

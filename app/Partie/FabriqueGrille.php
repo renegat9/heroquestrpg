@@ -20,8 +20,8 @@ use Illuminate\Validation\ValidationException;
  * avec SA propre emprise l×h — même mécanisme `cellulesEmprise()` que les
  * grandes figurines, réutilisé plutôt que dupliqué. Les `except*` retirent
  * une figure du plateau (la sienne, pour se déplacer / voir depuis sa propre
- * case) ; le mobilier, lui, n'a pas d'`except` : il ne bouge jamais en cours
- * de quête.
+ * case) ; le mobilier, lui, n'a pas d'`except` : il ne bouge en cours de quête
+ * que par `MoteurMobilier::glisser()` (lot E4, un meuble qui glisse d'une case).
  *
  * Le mobilier porte DEUX drapeaux INDÉPENDANTS (doc 17, portage) : une table
  * bloque le mouvement (`bloque_mouvement` → `Grille::obstruer()`) mais pas la

@@ -70,6 +70,13 @@ class GroupeMercenaire extends Model
      */
     public const DEPLACEMENT_UN_DE_ROUGE = 'deplacement_un_de_rouge';
 
+    /**
+     * La capacité d'un allié qui marche à DEUX dés rouges, la somme des deux (Vander, l'elfe captif de *The Crypt of Perpetual
+     * Darkness*, quête 2 : « Use the stats shown on the Elf card » — la carte de l'Elfe porte « Movement : 2 Red Dice », G0978
+     * p. 6 ; « On your turn, roll two red dice to move up to that number of squares »). Lue ici seulement, comme la précédente.
+     */
+    public const DEPLACEMENT_DEUX_DES_ROUGES = 'deplacement_deux_des_rouges';
+
     protected function casts(): array
     {
         return [
@@ -98,7 +105,8 @@ class GroupeMercenaire extends Model
 
     /**
      * LA VITESSE de l'allié ce round — le seul point de passage (menu, destinations, approche, résolveur) : sa vitesse fixe
-     * du catalogue, ou, s'il porte `deplacement_un_de_rouge`, UN dé rouge tiré une fois par round et gardé en colonne
+     * du catalogue, ou, s'il porte `deplacement_un_de_rouge` (UN dé) ou `deplacement_deux_des_rouges` (la somme de DEUX), le ou
+     * les dés tirés une fois par round et gardés en colonne
      * (`deplacement_tire`, remis à `null` à l'ouverture du round, `ResolveurTour::ouvrirNouveauTour()`).
      */
     public function vitesse(): int
@@ -107,11 +115,17 @@ class GroupeMercenaire extends Model
         if ($merc === null) {
             return 0;
         }
-        if (! in_array(self::DEPLACEMENT_UN_DE_ROUGE, (array) ($merc->capacites ?? []), true)) {
+        $capacites = (array) ($merc->capacites ?? []);
+        $unDe = in_array(self::DEPLACEMENT_UN_DE_ROUGE, $capacites, true);
+        $deuxDes = in_array(self::DEPLACEMENT_DEUX_DES_ROUGES, $capacites, true);
+
+        if (! $unDe && ! $deuxDes) {
             return (int) $merc->deplacement;
         }
         if ($this->deplacement_tire === null) {
-            $this->update(['deplacement_tire' => app(\App\Engine\Des\LanceurDes::class)->d6()]);
+            $des = app(\App\Engine\Des\LanceurDes::class);
+            // La somme des deux dés du round, comme les dés de déplacement d'un héros du classique (`Groupe::socleDeDeplacement()`).
+            $this->update(['deplacement_tire' => $deuxDes ? $des->d6() + $des->d6() : $des->d6()]);
         }
 
         return (int) $this->deplacement_tire;

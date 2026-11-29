@@ -3739,7 +3739,8 @@ final class MenuMoteur
             foreach (app(\App\Partie\Classique\PassagesDUnPas::class)->offerts($quete, $etat) as $passage) {
                 $options[] = [
                     'id' => "passage_{$passage['k']}",
-                    'libelle' => "Passer par le passage secret ({$passage['vers']['x']}, {$passage['vers']['y']})",
+                    // Un miroir (lot E4) se traverse, il ne se passe pas : le libellé le dit.
+                    'libelle' => ($passage['miroir'] ? 'Traverser le miroir' : 'Passer par le passage secret')." ({$passage['vers']['x']}, {$passage['vers']['y']})",
                     'type' => 'passage_d_un_pas',
                     'parametres' => ['passage' => $passage['k']],
                 ];

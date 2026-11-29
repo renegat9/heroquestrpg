@@ -52,6 +52,7 @@ jusqu'à la prochaine défense », faute de mot pour le dire.
 | `prochain_tour` | au **début du prochain tour du porteur** | Voile de Brume |
 | `fin_du_combat` | quand **plus aucun monstre n'est engagé** (actif ET révélé) | Image double, Peau de Pierre |
 | `plus_de_monstre_en_vue` | quand **aucun monstre n'est en LIGNE DE VUE du porteur** | Potion de rage guerrière, Potion de peau de givre |
+| `fin_de_quete` | à la **fin de la quête** (dénouement, ou départ de la suivante) — ne se rompt pas au premier coup absorbé (lot E4, 2026-11-28) | Huile d'immunité à l'acide (*Crypt of Perpetual Darkness* p. 13) |
 
 ⚠ **`plus_de_monstre_en_vue` n'est pas `fin_du_combat`** (2026-08-15). Le second
 raisonne sur la QUÊTE entière — plus aucune instance active et révélée nulle

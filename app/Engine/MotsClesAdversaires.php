@@ -245,6 +245,15 @@ final class MotsClesAdversaires
     public const METAMORPHE = 'metamorphe';
 
     /**
+     * LA MORSURE DU LOUP-GAROU (*The Mage of the Mirror*, F7539 PDF 6, p. 10 : « If a hero is affected by a werewolf's curse spell
+     * or injured by the attack of a werewolf, the hero is cursed as a werewolf »). Booléenne : un coup qui PORTE (au moins 1 PV
+     * retiré) pose la malédiction — sans jet de résistance, le livret n'en donne pas. Lue au coup de mêlée
+     * (`ResolveurTour::resoudreAttaqueMonstre()`), et seulement dans une quête construite (`MaledictionLoupGarou::morsure()`).
+     * Seule la figure d'auteur `Loup-garou` la porte : rien du RPG.
+     */
+    public const MORSURE_LOUP_GAROU = 'morsure_loup_garou';
+
+    /**
      * @var array<string, array{lecteur: string, libelle: string}>
      */
     public const CAPACITES = [
@@ -340,6 +349,10 @@ final class MotsClesAdversaires
             'lecteur' => 'App\Partie\MoteurSynchroformes::prochaine',
             'libelle' => 'Se métamorphose à chaque mort : une carte tirée au hasard sur le paquet de base devient sa forme ; '
                 .'elle ne meurt pour de bon que si la carte tirée est celle qui vient de tomber',
+        ],
+        self::MORSURE_LOUP_GAROU => [
+            'lecteur' => 'App\Partie\MaledictionLoupGarou::morsure',
+            'libelle' => 'Sa morsure maudit le héros qu\'elle blesse : il devient loup-garou (classique, quête construite)',
         ],
     ];
 

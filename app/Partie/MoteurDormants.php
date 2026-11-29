@@ -261,6 +261,20 @@ final class MoteurDormants
         );
     }
 
+    /**
+     * L'effet de note `eveiller` sur des figures DÉSIGNÉES par l'auteur (lot E4, 2026-11-28) : toute figure désignée encore
+     * endormie s'éveille, quel que soit son déclencheur. Le Gardien du réservoir (*Jungles of Delthrak* q. 11 E : « They do not
+     * become active unless a hero enters the room or they are attacked ») s'éveille à l'ENTRÉE d'un héros, par une note `entree`
+     * sur sa salle : son passif est `attaque_du_groupe` (l'attaque le réveille), la note ajoute l'entrée. Rend un fil par figure.
+     *
+     * @param  Collection<int, InstanceMonstre>  $figures
+     * @return list<array<string, mixed>>
+     */
+    public function eveillerDesignees(Collection $figures): array
+    {
+        return $this->eveiller($figures->filter(fn (InstanceMonstre $m) => $this->estDormant($m))->values(), 'note');
+    }
+
     /** Les dormants d'un déclencheur donné, dans la salle `$salle`, encore endormis. @return Collection<int, InstanceMonstre> */
     private function dormantsDeLaSalle(Quete $quete, int $salle, string $declencheur): Collection
     {

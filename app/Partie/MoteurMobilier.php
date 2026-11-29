@@ -11,6 +11,7 @@ use App\Models\Mobilier;
 use App\Models\Objet;
 use App\Models\Personnage;
 use App\Models\Piege;
+use App\Models\Quete;
 use RuntimeException;
 
 /**
@@ -56,6 +57,144 @@ final class MoteurMobilier
      * @var list<string>
      */
     public const RESERVES_AU_CLASSIQUE = ['Table du sorcier', 'Chevalet de torture', 'Cercueil'];
+
+    /**
+     * Les quatre directions d'un glissement, en décalage de case (`y` croît vers le sud, comme `Grille::cleArete()`).
+     *
+     * @var array<string, array{0: int, 1: int}>
+     */
+    public const DIRECTIONS_GLISSEMENT = ['n' => [0, -1], 'e' => [1, 0], 's' => [0, 1], 'o' => [-1, 0]];
+
+    /**
+     * LE GLISSEMENT D'UN MEUBLE — lecture seule : pourquoi la pièce NE PEUT PAS glisser d'une case dans cette direction, ou
+     * `null` si elle le peut (ou si elle n'a plus rien à glisser : détruite, déjà retirée — rien ne la bloque alors).
+     *
+     * Une case d'arrivée LIBRE est une case du MÊME compartiment (la salle de la pièce, ou le couloir si elle en est un),
+     * de sol, non occupée (figures, autres meubles, murs en arêtes : `FabriqueGrille::pour()` est la seule lecture de
+     * l'occupation), sans piège, sans terrain, hors des escaliers et des portes d'accès, et sans terrain qui interdit l'arrêt. Une case d'arrivée qui n'est pas libre
+     * n'est jamais forcée : la note reste armée (`NotesDeQuete::signaler()`), et la fouille peut être refaite plus tard.
+     *
+     * Les cases de la pièce elle-même ne comptent pas contre elle : elles se libèrent en glissant.
+     *
+     * @return ?string `null` ou un code : `direction_invalide`, `introuvable`, `hors_plateau`, `hors_salle`, `hors_sol`,
+     *                 `case_occupee`, `terrain_interdit`
+     */
+    public function raisonGlissade(Quete $quete, int $index, string $direction): ?string
+    {
+        $grille = (array) ($quete->carte?->grille ?? []);
+        $entree = $grille['mobilier'][$index] ?? null;
+
+        if (! isset(self::DIRECTIONS_GLISSEMENT[$direction])) {
+            return 'direction_invalide';
+        }
+        if (! is_array($entree)) {
+            return 'introuvable';
+        }
+        if (self::estDetruite($entree)) {
+            return null;
+        }
+
+        [$dx, $dy] = self::DIRECTIONS_GLISSEMENT[$direction];
+        $l = (int) $entree['l'];
+        $h = (int) $entree['h'];
+        $propres = [];
+        foreach (Grille::cellulesEmprise((int) $entree['x'], (int) $entree['y'], $l, $h) as $c) {
+            $propres[$c['x'].','.$c['y']] = true;
+        }
+
+        $cases = (array) ($grille['cases'] ?? []);
+        $salles = (array) ($grille['salles'] ?? []);
+        $salleDeLaPiece = $entree['salle'] ?? null;
+        $arrivee = Grille::cellulesEmprise((int) $entree['x'] + $dx, (int) $entree['y'] + $dy, $l, $h);
+
+        // Les escaliers et les portes d'accès (entrée, sortie, passage) restent libres : un meuble ne se pose pas sur le chemin
+        // par lequel les héros entrent ou sortent de la quête.
+        $cellulesAcces = [];
+        foreach (['entree', 'sortie', 'passage'] as $role) {
+            foreach ((array) data_get($quete->acces, "{$role}.cases", []) as $c) {
+                $cellulesAcces[((int) $c['x']).','.((int) $c['y'])] = true;
+            }
+        }
+
+        // Les pièges et le terrain : ce qui occupe une case sans être une figure ni un meuble.
+        $pieges = [];
+        foreach ((array) ($grille['pieges'] ?? []) as $piege) {
+            $pieges[((int) $piege['x']).','.((int) $piege['y'])] = true;
+        }
+        $terrains = [];
+        foreach ((array) ($grille['terrain'] ?? []) as $tuile) {
+            $terrains[((int) $tuile['x']).','.((int) $tuile['y'])] = true;
+        }
+
+        foreach ($arrivee as $c) {
+            $cle = $c['x'].','.$c['y'];
+            if (! isset($cases[$c['y']][$c['x']])) {
+                return 'hors_plateau';
+            }
+            if (Salles::indexDe($salles, $c['x'], $c['y']) !== $salleDeLaPiece) {
+                return 'hors_salle';
+            }
+            if (($cases[$c['y']][$c['x']] ?? 'm') !== 's') {
+                return 'hors_sol';
+            }
+            if (isset($propres[$cle])) {
+                continue;
+            }
+            if (isset($pieges[$cle]) || isset($terrains[$cle]) || isset($cellulesAcces[$cle])) {
+                return 'case_occupee';
+            }
+        }
+
+        // L'occupation (figures, meubles, roche franchissable ou non) : la même lecture que tout le moteur. Les cases de la
+        // pièce y figurent comme obstacles : on les écarte en les comptant comme libres.
+        $occupation = FabriqueGrille::pour($quete);
+        foreach ($arrivee as $c) {
+            if (isset($propres[$c['x'].','.$c['y']])) {
+                continue;
+            }
+            if (! $occupation->estTraversable($c['x'], $c['y'])) {
+                return 'case_occupee';
+            }
+            if ($occupation->arretInterdit($c['x'], $c['y'])) {
+                return 'terrain_interdit';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * POINT DE PASSAGE UNIQUE qui déplace un meuble posé — la SEULE écriture des coordonnées d'un meuble de la grille
+     * pendant une quête (`carte.grille.mobilier[i]`). Un second chemin de déplacement ferait diverger ce que la carte de la
+     * table montre, ce que la manette propose et ce que le moteur refuse. `Grille` n'est jamais réécrite : `FabriqueGrille`
+     * relit le mobilier à chaque requête.
+     *
+     * Une pièce qui ne peut pas glisser n'est PAS déplacée (rien n'est écrit) ; la raison est rendue au fil.
+     *
+     * @return array{glisse: bool, raison: ?string, nom: ?string, de?: array{x: int, y: int}, vers?: array{x: int, y: int}}
+     */
+    public function glisser(Quete $quete, int $index, string $direction): array
+    {
+        $carte = $quete->carte;
+        $grille = (array) ($carte?->grille ?? []);
+        $entree = $grille['mobilier'][$index] ?? null;
+        $nom = is_array($entree) ? Mobilier::find((int) $entree['mobilier_id'])?->nom : null;
+
+        $raison = $this->raisonGlissade($quete, $index, $direction);
+        if ($raison !== null || ! is_array($entree) || self::estDetruite($entree)) {
+            return ['glisse' => false, 'raison' => $raison ?? 'detruit', 'nom' => $nom];
+        }
+
+        [$dx, $dy] = self::DIRECTIONS_GLISSEMENT[$direction];
+        $de = ['x' => (int) $entree['x'], 'y' => (int) $entree['y']];
+        $vers = ['x' => $de['x'] + $dx, 'y' => $de['y'] + $dy];
+
+        $grille['mobilier'][$index]['x'] = $vers['x'];
+        $grille['mobilier'][$index]['y'] = $vers['y'];
+        $carte->update(['grille' => $grille]);
+
+        return ['glisse' => true, 'raison' => null, 'nom' => $nom, 'de' => $de, 'vers' => $vers];
+    }
 
     /**
      * ÉLÉMENT-OBJECTIF de la quête FINALE d'une boîte (René, 2026-10-09) :

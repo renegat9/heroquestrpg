@@ -641,6 +641,10 @@ final class EtatGroupe
             // LES MARQUEURS FOUILLABLES (lot E2, First Light q. 1) : les tuiles encore là, hors du brouillard.
             ...(($marqueurs = array_values(array_filter(\App\Partie\Classique\MarqueursFouillables::restants($quete),
                 fn (array $c) => ($cases[$c['y']][$c['x']] ?? 'b') !== 'b'))) !== [] ? ['marqueurs' => $marqueurs] : []),
+            // LES MIROIRS (lot E4, Mage of the Mirror q. 9 B ; Dread Moon q. 7 G) : chaque bout d'un miroir de la quête, hors du
+            // brouillard. `exige` : l'objet à porter pour le traverser ; `sens_unique` : on ne le traverse que dans un sens.
+            ...(($miroirs = array_values(array_filter(\App\Partie\Classique\PassagesDUnPas::miroirs($quete),
+                fn (array $m) => ($cases[$m['y']][$m['x']] ?? 'b') !== 'b'))) !== [] ? ['miroirs' => $miroirs] : []),
             // LE LABYRINTHE (lot E2, G1504 q. 7) : les tunnels numérotés, hors du brouillard. Quête à labyrinthe seulement.
             ...(($tunnels = array_values(array_filter(\App\Partie\Classique\Labyrinthe::tunnels($quete),
                 fn (array $t) => ($cases[$t['y']][$t['x']] ?? 'b') !== 'b'))) !== [] ? ['tunnels' => $tunnels] : []),

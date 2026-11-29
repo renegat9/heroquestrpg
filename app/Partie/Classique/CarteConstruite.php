@@ -83,9 +83,32 @@ final class CarteConstruite
         // Une porte d'ENTRÉE dans un COULOIR (René, 2026-11-16) n'est dans aucune salle : `$idDepart` vaut `null`, aucune
         // salle n'est « de départ », et la salle 0 n'est que la première salle ouverte du plateau — `acces.salle_depart`
         // le dit, pour que la quête ne la tienne pas pour découverte (`Quete::sallesDecouvertes()`).
+        // SALLES FUSIONNÉES (lot E4, *Frozen Horror* q. 10 K : « the two small rooms to make one larger room ») :
+        // `regles.salles_fusionnees: [[a, b]]`. La première (`a`) porte le nom et la géométrie de la salle fusionnée
+        // (`Salles::fusionner()`) ; la seconde (`b`) est ABSORBÉE : elle n'a plus de rang, et son index est celui de `a`.
+        // Le mur entre elles n'existe plus, parce que `murs` tient « même salle » par `Salles::contientCase()`.
+        $plateau = [];
+        foreach ($campagne['plateau']['salles'] as $salleDuPlateau) {
+            $plateau[$salleDuPlateau['id']] = $salleDuPlateau;
+        }
+        $absorbee = [];
+        $porteuse = [];
+        foreach ((array) data_get($quete, 'regles.salles_fusionnees', []) as $paire) {
+            [$nomA, $nomB] = [(string) $paire[0], (string) $paire[1]];
+            $absorbee[$nomB] = $nomA;
+            $porteuse[$nomA] = $plateau[$nomB];
+        }
+
         $idDepart = self::interieurEn($salles, (int) $quete['depart']['x'], (int) $quete['depart']['y']);
+        $idDepart = $absorbee[$idDepart] ?? $idDepart;
         $ordre = [];
         foreach ($salles as $salle) {
+            if (isset($absorbee[$salle['id']])) {
+                continue;
+            }
+            if (isset($porteuse[$salle['id']])) {
+                $salle = Salles::fusionner($salle, $porteuse[$salle['id']]);
+            }
             if ($salle['id'] === $idDepart) {
                 array_unshift($ordre, $salle);
             } elseif (isset($ouvertes[$salle['id']])) {
@@ -95,6 +118,9 @@ final class CarteConstruite
         $indexSalle = [];
         foreach ($ordre as $index => $salle) {
             $indexSalle[$salle['id']] = $index;
+        }
+        foreach ($absorbee as $nomAbsorbee => $nomPorteuse) {
+            $indexSalle[$nomAbsorbee] = $indexSalle[$nomPorteuse];
         }
 
         // Cases : une salle OUVERTE et le couloir (tout ce qui n'est dans aucune salle) sont du sol ; une salle FERMÉE est
@@ -207,7 +233,8 @@ final class CarteConstruite
             foreach (Salles::cases($salle) as ['x' => $x, 'y' => $y]) {
                 foreach ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [$dx, $dy]) {
                     [$nx, $ny] = [$x + $dx, $y + $dy];
-                    if (self::interieurEn($salles, $nx, $ny) === $salle['id'] || ! $estSol($nx, $ny)) {
+                    // « Même salle » par `Salles::contientCase()` — sa partie en L comprise, et une salle fusionnée d'un seul tenant.
+                    if (Salles::contientCase($salle, $nx, $ny) || ! $estSol($nx, $ny)) {
                         continue;
                     }
                     $cle = Grille::cleArete($x, $y, $nx, $ny);
@@ -241,6 +268,8 @@ final class CarteConstruite
                     static fn (array $r): array => ['x' => (int) $r['x'], 'y' => (int) $r['y'], 'largeur' => (int) $r['l'], 'hauteur' => (int) $r['h']],
                     array_values((array) $salle['parties']),
                 )]),
+                // Une salle FUSIONNÉE (lot E4) : les noms qu'elle absorbe, lus par `Salles::designe()` (notes, règles).
+                ...(empty($salle['fusionnees']) ? [] : ['fusionnees' => array_values((array) $salle['fusionnees'])]),
             ];
         }
 
@@ -266,8 +295,15 @@ final class CarteConstruite
         }
 
         $pieges = [];
+        // Lot E4 : une chausse-trappe CACHÉE (`chausse_trappes`) ne va pas dans `pieges` : elle entre dans la couche des
+        // chausse-trappes, marquée `cachee` — lue par `ResolveurTour::tronquerSurChausseTrappes()`, jamais publiée ni trouvée.
+        $chausseCachees = [];
         foreach ($quete['pieges'] as $piege) {
-            $pieges[] = $this->piegeMoteur($piege);
+            if (data_get($this->catalogue->index('pieges')[$piege['slug']]->effet, 'chausse_trappes') === true) {
+                $chausseCachees[] = ['x' => (int) $piege['x'], 'y' => (int) $piege['y'], 'cachee' => true];
+            } else {
+                $pieges[] = $this->piegeMoteur($piege);
+            }
             $occupees["{$piege['x']},{$piege['y']}"] = true;
         }
 
@@ -330,7 +366,7 @@ final class CarteConstruite
         // carte, lue par `Grille::depuisCarte()`.
         $vuesCroisees = [];
         if (is_array($contrebas = data_get($quete, 'regles.salle_en_contrebas'))
-            && ($enBas = collect($ordre)->firstWhere('id', $contrebas['salle'] ?? null)) !== null) {
+            && ($enBas = collect($ordre)->first(fn (array $s) => Salles::designe($s, (string) ($contrebas['salle'] ?? '')))) !== null) {
             $vuesCroisees[] = [SalleEnContrebas::galerie($contrebas), Salles::cases($enBas)];
         }
 
@@ -347,6 +383,7 @@ final class CarteConstruite
                 'passage_secret' => $passageSecret,
                 'leviers' => [],
                 'pieges' => $pieges,
+                ...($chausseCachees !== [] ? ['chausse_trappes' => $chausseCachees] : []),
                 'mobilier' => $mobilier,
                 'epreuves' => [],
                 'terrain' => $terrain,
@@ -446,7 +483,9 @@ final class CarteConstruite
             // activated in any other way » (q. 7 A).
             ...(is_array($piege['zone'] ?? null) ? ['zone' => array_values(array_map(
                 fn ($c) => ['x' => (int) $c['x'], 'y' => (int) $c['y']], $piege['zone']))] : []),
-            ...(($piege['par_note'] ?? false) === true ? ['par_note' => true] : []),
+            // Lot E4 : un piège de PORTE (`ouverture_porte`) est toujours `par_note` : une marche ne le déclenche jamais.
+            ...((($piege['par_note'] ?? false) === true
+                || data_get($this->catalogue->index('pieges')[$piege['slug']]->effet, 'declencheur') === 'ouverture_porte') ? ['par_note' => true] : []),
         ];
     }
 
@@ -569,6 +608,18 @@ final class CarteConstruite
         $un = static function (array $acces): array {
             $x = (int) $acces['x'];
             $y = (int) $acces['y'];
+
+            // DÉPART DANS UNE SALLE (lot E4, *Rise of the Dread Moon* q. 10 : « The heroes begin the quest in the room with the Mirror
+            // Gates ») : ni escalier ni porte. La case d'ancrage est le premier emplacement des héros, les autres sont les cases
+            // libres de la salle (`spawnsHeros()`) ; aucune marche n'est dessinée.
+            if (($acces['type'] ?? null) === ValidationCampagne::ACCES_SALLE) {
+                return [
+                    'type' => ValidationCampagne::ACCES_SALLE,
+                    'ancre' => ['x' => $x, 'y' => $y, 'l' => 1, 'h' => 1],
+                    'cases' => [],
+                    'porte' => null,
+                ];
+            }
 
             if (($acces['type'] ?? ValidationCampagne::ACCES_ESCALIER) === ValidationCampagne::ACCES_PORTE) {
                 return [

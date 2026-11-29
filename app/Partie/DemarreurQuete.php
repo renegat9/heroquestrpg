@@ -909,11 +909,10 @@ final class DemarreurQuete
             $occupees[$p['x'].','.$p['y']] = true;
         }
 
-        for ($y = (int) $salle['y']; $y < (int) $salle['y'] + (int) $salle['hauteur']; $y++) {
-            for ($x = (int) $salle['x']; $x < (int) $salle['x'] + (int) $salle['largeur']; $x++) {
-                if (($cases[$y][$x] ?? null) === 's' && ! isset($occupees["{$x},{$y}"])) {
-                    return ['x' => $x, 'y' => $y];
-                }
+        // Toutes les cases de la salle, sa partie en L et sa fusion comprises (`Salles::cases()`), jamais le seul rectangle.
+        foreach (\App\Partie\Salles::cases($salle) as ['x' => $x, 'y' => $y]) {
+            if (($cases[$y][$x] ?? null) === 's' && ! isset($occupees["{$x},{$y}"])) {
+                return ['x' => $x, 'y' => $y];
             }
         }
 

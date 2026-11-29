@@ -313,6 +313,29 @@ class Quete extends Model
      * Lot K5l (D6, `dernier_heros_passe`) : retient que ce héros a foulé la case (x, y). État durable dans `drapeaux`
      * sous la clé réservée `_passages` (les noms de drapeaux d'auteur n'acceptent pas de liste).
      */
+    public function noterFranchissement(int $passage, int $personnageId): void
+    {
+        $drapeaux = (array) $this->relire('drapeaux')->drapeaux;
+        $passes = (array) ($drapeaux['_franchissements'][$passage] ?? []);
+        if (! in_array($personnageId, $passes, true)) {
+            $passes[] = $personnageId;
+            $drapeaux['_franchissements'][$passage] = $passes;
+            $this->update(['drapeaux' => $drapeaux]);
+        }
+    }
+
+    /**
+     * Lot E4 : chaque héros DEBOUT de la quête a-t-il franchi le passage `$passage` ? Au moins un franchissement est exigé : une
+     * quête où tous sont tombés n'est pas gagnée par ce biais (c'est la défaite, ailleurs).
+     */
+    public function tousFranchissentLePassage(int $passage): bool
+    {
+        $passes = array_map('intval', (array) data_get($this->relire('drapeaux')->drapeaux, "_franchissements.{$passage}", []));
+        $debout = $this->etatsPersonnages()->where('tombe', false)->pluck('personnage_id')->map(fn ($id) => (int) $id)->all();
+
+        return $passes !== [] && $debout !== [] && array_diff($debout, $passes) === [];
+    }
+
     public function noterPassageSurCase(int $x, int $y, int $personnageId): void
     {
         $drapeaux = (array) $this->relire('drapeaux')->drapeaux;
@@ -763,6 +786,9 @@ class Quete extends Model
                 ->exists(),
             // QUÊTE CONSTRUITE, fin « drapeau » (lot K3) : le drapeau désigné par l'auteur a été posé par une note.
             self::OBJECTIF_DRAPEAU => $this->aDrapeau((string) data_get($this->objectif_construit, 'drapeau', '')),
+            // Lot E4 (*Rise of the Dread Moon* q. 9 C : « When all heroes have passed through the Mirror Gates, the quest ends ») :
+            // chaque héros encore debout a franchi le passage désigné.
+            self::OBJECTIF_PASSAGES => $this->tousFranchissentLePassage((int) data_get($this->objectif_construit, 'passage', -1)),
             // QUÊTE CONSTRUITE, fin « sortir » : accomplie en SORTANT, ce qui termine la quête — jamais avant. La sortie
             // ouverte d'emblée ne passe pas par ici (`sortieDisponible()`) : le bandeau ne dit pas « accompli » au départ.
             self::OBJECTIF_SORTIR => false,
@@ -1169,6 +1195,12 @@ class Quete extends Model
     public const OBJECTIF_DRAPEAU = 'drapeau_pose';
 
     /**
+     * L'objectif d'une quête construite « passages » (lot E4) : chaque héros debout a franchi le passage désigné (un miroir, ou
+     * un passage d'un pas). La quête se termine au dernier franchissement (`ResolveurTour::resoudrePassageDUnPas()`).
+     */
+    public const OBJECTIF_PASSAGES = 'tous_franchissent_passage';
+
+    /**
      * L'objectif d'une quête construite « sortir » (René, 2026-11-16, après la relecture de *Kellar's Keep* : « find the
      * wooden exit door ») : trouver la sortie et quitter le donjon. La sortie est ouverte DÈS LE DÉPART
      * ({@see sortieDisponible()}) ; l'objectif, lui, n'est jamais « accompli » en cours de quête — il l'est quand le
@@ -1180,6 +1212,7 @@ class Quete extends Model
     public const OBJECTIFS_CONSTRUITS = [
         'vaincre' => self::OBJECTIF_VAINCRE_CIBLES,
         'drapeau' => self::OBJECTIF_DRAPEAU,
+        'passages' => self::OBJECTIF_PASSAGES,
         'sortir' => self::OBJECTIF_SORTIR,
         // Lot K5k : ramener la charge — la sortie ouverte dès le départ, comme `sortir` ; la victoire exige la charge
         // sortie (`ResolveurTour::resoudreSortieEnPersonne()`, `Charge::ramenee()`).
@@ -1241,7 +1274,7 @@ class Quete extends Model
                 .' et le ramener vivant à l\'escalier.',
             // QUÊTE CONSTRUITE : la consigne est celle que l'AUTEUR a écrite. Le moteur n'en déduit rien — nommer
             // lui-même les cibles révélerait une figure que le groupe n'a pas encore vue.
-            self::OBJECTIF_VAINCRE_CIBLES, self::OBJECTIF_DRAPEAU, self::OBJECTIF_SORTIR => ((string) data_get($this->objectif_construit, 'libelle', '')) ?: null,
+            self::OBJECTIF_VAINCRE_CIBLES, self::OBJECTIF_DRAPEAU, self::OBJECTIF_SORTIR, self::OBJECTIF_PASSAGES => ((string) data_get($this->objectif_construit, 'libelle', '')) ?: null,
             default => null,
         };
     }

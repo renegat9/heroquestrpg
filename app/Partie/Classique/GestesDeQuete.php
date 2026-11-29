@@ -7,6 +7,7 @@ namespace App\Partie\Classique;
 use App\Models\EtatPersonnageQuete;
 use App\Models\Personnage;
 use App\Models\Quete;
+use App\Partie\MoteurTerrain;
 use App\Partie\Salles;
 use Illuminate\Validation\ValidationException;
 
@@ -18,7 +19,9 @@ use Illuminate\Validation\ValidationException;
  *   inflicting 2 Body Points of damage » → `choix` (un par ordre), le bon pose un drapeau qui ferme le geste
  *   (`sauf_drapeau`). Réessai permis (René, 2026-11-27) : un mauvais ordre frappe, le geste reste.
  *
- * `quete.gestes[]` : `{libelle, salle, par_heros?, si_drapeau?, sauf_drapeau?, alors | choix: [{libelle, alors}]}`. Offert à un
+ * `quete.gestes[]` : `{libelle, salle, par_heros?, si_drapeau?, sauf_drapeau?, si_porte?, pres_du_meuble?, pres_de_la_figure?,
+ * pres_de_la_mare?, apres_geste?, alors | choix: [{libelle, alors}]}` — les conditions de PORTEUR, de CONTACT et de SUITE (lot E4)
+ * se cumulent. Offert à un
  * héros debout dans la salle, qui n'a pas encore agi ; il coûte l'ACTION (créneau par défaut). Ses effets se jouent comme
  * ceux d'une note (`NotesDeQuete::jouerEffets()`), sous le repère « geste ». État durable : `quetes.drapeaux._gestes`
  * (`{index: [id des héros qui l'ont fait]}`), jamais le cache. Le menu n'offre que `disponibles()`, que le résolveur relit.
@@ -50,7 +53,18 @@ final class GestesDeQuete
                 || (isset($geste['si_drapeau']) && ! $quete->aDrapeau((string) $geste['si_drapeau']))
                 || (isset($geste['sauf_drapeau']) && $quete->aDrapeau((string) $geste['sauf_drapeau']))
                 || (! empty($geste['par_heros']) && in_array((int) $heros->id, (array) ($faits[$i] ?? []), true))
-                || (isset($geste['pres_du_meuble']) && ! $this->auContactDuMeuble($quete, $etat, (int) $geste['pres_du_meuble']))) {
+                // Lot E4 (Dread Moon q. 9 C, l'établi) : « any hero adjacent to the Alchemist's Bench can transform one Lunar Charm » —
+                // le héros doit porter l'objet nommé, sans quoi il n'y a rien à transformer.
+                || (isset($geste['si_porte']) && ! PorteurObjet::porte($heros, $geste['si_porte']))
+                || (isset($geste['pres_du_meuble']) && ! $this->auContactDuMeuble($quete, $etat, (int) $geste['pres_du_meuble']))
+                // Lot E4 (*Wizards of Morcar* q. 2 D : « Any hero adjacent to Ragnar acquires a special action to show him the
+                // Oath ring ») : au contact d'une FIGURE posée (son rang dans `quete.monstres`), pas d'un meuble.
+                || (isset($geste['pres_de_la_figure']) && ! $this->auContactDeLaFigure($quete, $etat, (int) $geste['pres_de_la_figure']))
+                // Lot E4 (*Jungles of Delthrak* q. 11 E : « A hero adjacent to the pool may take an action to drink ») : au contact
+                // d'une MARE de la quête (`MoteurTerrain::mareAuContact()`, le critère de la fouille qui soigne).
+                || (! empty($geste['pres_de_la_mare']) && ! app(MoteurTerrain::class)->mareAuContact($quete->carte, (int) $etat->position_x, (int) $etat->position_y))
+                // Lot E4 (même source : « If a hero attempts to drink more than once… ») : seulement à qui a DÉJÀ fait le geste nommé.
+                || (isset($geste['apres_geste']) && ! in_array((int) $heros->id, (array) ($faits[(int) $geste['apres_geste']] ?? []), true))) {
                 continue;
             }
             if (is_array($geste['choix'] ?? null)) {
@@ -79,6 +93,18 @@ final class GestesDeQuete
         }
 
         return false;
+    }
+
+    /**
+     * Lot E4 : le héros touche-t-il la figure posée de rang `$rang` (`quete.monstres`), encore active ? Le contact est celui de
+     * `InstanceMonstre::touche()` (orthogonal, un mur en arête le coupe) : aucune formule recopiée ici.
+     */
+    private function auContactDeLaFigure(Quete $quete, EtatPersonnageQuete $etat, int $rang): bool
+    {
+        $figure = NotesDeQuete::figuresPosees($quete)->get($rang);
+
+        return $figure !== null && $figure->etat === 'actif' && $figure->position_x !== null
+            && $figure->touche((int) $etat->position_x, (int) $etat->position_y);
     }
 
     /**

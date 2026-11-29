@@ -87,8 +87,11 @@ class ClasseHerosSeeder extends Seeder
                 // payer l'un pour l'autre sont supprimés.
                 'tags_equipement' => ['arme_legere', 'arme_courante', 'arme_distance', 'armure_legere', 'armure_lourde', 'bouclier', 'arme_deux_mains', 'potion_barbare', 'talisman_barbare']],
             ['nom' => 'nain',     'race' => 'nain',     'pv_body' => 7, 'pv_mind' => 3, 'attr_body' => 3, 'attr_mind' => 2, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 3, 'bonus_sac' => 1, 'tags_equipement' => ['arme_legere', 'arme_courante', 'arme_distance', 'armure_legere', 'bouclier', 'armure_lourde', 'arme_deux_mains', 'talisman_nain']],
-            ['nom' => 'elfe',     'race' => 'elfe',     'pv_body' => 6, 'pv_mind' => 4, 'attr_body' => 2, 'attr_mind' => 3, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 5, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'arme_courante', 'arme_distance', 'arme_arc_long', 'armure_legere', 'bouclier', 'potion_elfe', 'talisman_elfe', 'bottes_elfe', 'talisman_elfe_magicien']],
-            ['nom' => 'magicien', 'race' => 'humain', 'pv_body' => 4, 'pv_mind' => 6, 'attr_body' => 1, 'attr_mind' => 4, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 4, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'armure_magicien', 'arme_magicien', 'talisman_magicien', 'talisman_elfe_magicien']],
+            ['nom' => 'elfe',     'race' => 'elfe',     'pv_body' => 6, 'pv_mind' => 4, 'attr_body' => 2, 'attr_mind' => 3, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 5, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'arme_courante', 'arme_distance', 'arme_arc_long', 'armure_legere', 'bouclier', 'potion_elfe', 'talisman_elfe', 'bottes_elfe', 'talisman_elfe_magicien',
+                // Lot E4 (2026-11-28) : la Cotte de mailles elfique (*Mage of the Mirror* p. 8, l'Elfe seul) et le Tome du sorcier
+                // (*Prophecy of Telor* p. 6, un lanceur) — deux tags que cette classe seule (ou les lanceurs) possède.
+                'armure_elfe', 'livre_lanceur']],
+            ['nom' => 'magicien', 'race' => 'humain', 'pv_body' => 4, 'pv_mind' => 6, 'attr_body' => 1, 'attr_mind' => 4, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 4, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'armure_magicien', 'arme_magicien', 'talisman_magicien', 'talisman_elfe_magicien', 'livre_lanceur']],
 
             // ----------------------------------------------------------------
             // LES 8 CLASSES D'EXTENSION (2026-08-12)
@@ -120,13 +123,13 @@ class ClasseHerosSeeder extends Seeder
             // carrying no shield you have 1 extra defend die ». C'est un BONUS
             // CONDITIONNEL, pas une interdiction : il a donc accès à tout
             // l'armement léger, et c'est à lui de renoncer au métal.
-            ['nom' => 'barde', 'race' => 'humain', 'pv_body' => 5, 'pv_mind' => 4, 'attr_body' => 2, 'attr_mind' => 3, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 4, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'arme_courante', 'arme_distance', 'armure_legere', 'bouclier', 'talisman_barde']],
+            ['nom' => 'barde', 'race' => 'humain', 'pv_body' => 5, 'pv_mind' => 4, 'attr_body' => 2, 'attr_mind' => 3, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 4, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'arme_courante', 'arme_distance', 'armure_legere', 'bouclier', 'talisman_barde', 'livre_lanceur']],
 
             // Druide — « A Druid hero may not wear metal armor » : interdiction
             // ferme, celle-là. Il garde le bouclier (bois) et les armes
             // courantes ; l'armure lourde et légère métallique lui sont
             // fermées, ce que `armure_legere` retiré exprime.
-            ['nom' => 'druide', 'race' => 'humain', 'pv_body' => 6, 'pv_mind' => 4, 'attr_body' => 2, 'attr_mind' => 3, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 4, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'arme_courante', 'bouclier', 'talisman_druide']],
+            ['nom' => 'druide', 'race' => 'humain', 'pv_body' => 6, 'pv_mind' => 4, 'attr_body' => 2, 'attr_mind' => 3, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 4, 'bonus_sac' => 0, 'tags_equipement' => ['arme_legere', 'arme_courante', 'bouclier', 'talisman_druide', 'livre_lanceur']],
 
             // Warlock — « follows the same rules for wearing armor as the
             // wizard » : on reprend donc EXACTEMENT le profil du magicien,
@@ -134,7 +137,7 @@ class ClasseHerosSeeder extends Seeder
             ['nom' => 'warlock', 'race' => 'halfling', 'pv_body' => 4, 'pv_mind' => 5, 'attr_body' => 1, 'attr_mind' => 4, 'des_attaque' => 1, 'des_defense' => 2, 'deplacement_base' => 3, 'bonus_sac' => 0,
                 // Dos de carte : « uniquement ce qu'un magicien peut utiliser ».
                 // Mêmes tags que lui, plus sa baguette de classe et son talisman.
-                'tags_equipement' => ['arme_legere', 'armure_magicien', 'arme_warlock', 'talisman_warlock']],
+                'tags_equipement' => ['arme_legere', 'armure_magicien', 'arme_warlock', 'talisman_warlock', 'livre_lanceur']],
 
             // Rogue — profil de lame agile. Pas d'armure lourde ni d'arme à
             // deux mains : ses trois capacités parlent toutes de dague et

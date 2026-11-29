@@ -973,6 +973,13 @@ final class MoteurSorts
             $effet = $this->effetSortSource((string) $condition->pivot->source);
 
             if (($effet['immunite_degat'] ?? null) === $typeDegat) {
+                // Lot E4 (*Crypt of Perpetual Darkness* q. 10 A : « avoid the effects of acid damage for an entire quest ») :
+                // une protection qui dure la quête n'est PAS dépensée par ce coup. Elle tombe au dénouement, par son
+                // déclencheur (`DureeEffet::FIN_DE_QUETE`), jamais ici.
+                if (DureeEffet::correspond($effet['duree'] ?? null, DureeEffet::FIN_DE_QUETE)) {
+                    return true;
+                }
+
                 // Usage unique : la protection est dépensée par ce coup — elle se dit, sans quoi
                 // le joueur ne saurait pas qu'il n'est plus à l'abri du prochain feu.
                 $this->retirerBuff(

@@ -15,6 +15,7 @@ use App\Partie\Bourses;
 use App\Partie\CaseLibre;
 use App\Partie\FabriqueGrille;
 use App\Partie\MoteurDegats;
+use App\Partie\MoteurMobilier;
 use App\Partie\MoteurPieges;
 use App\Partie\MoteurPortes;
 use App\Partie\RangementObjet;
@@ -88,6 +89,15 @@ final class NotesDeQuete
                 continue;
             }
 
+            // GLISSADE BLOQUÉE (lot E4) : un meuble que sa case d'arrivée empêche de glisser ne laisse rien se jouer — la note
+            // ne se consomme pas (elle reste armée pour la prochaine fouille) et le fil dit pourquoi. `attend()` tient la
+            // fouille « répondue » par la note, pour que la porte ne se révèle pas en contournant le meuble.
+            if (($bloque = $this->glissadeBloquee($quete, (array) $note)) !== null) {
+                $jouees[] = $this->annonceGlissadeBloquee($quete, (array) $note, $declencheur, $heros, $bloque);
+
+                continue;
+            }
+
             if ($uneFois) {
                 $quete->update(['notes_jouees' => [...(array) $quete->relire('notes_jouees')->notes_jouees, $index]]);
             }
@@ -142,13 +152,16 @@ final class NotesDeQuete
         $deguise = data_get($note, 'quand.si_deguise');
         $estDeguise = $heros !== null && (bool) ($quete->etatsPersonnages()->where('personnage_id', $heros->id)->value('deguise') ?? false);
 
-        // PORTEUR (lot E1) : `si_porte` — le héros qui déclenche a cet objet dans son sac ou en main.
+        // PORTEUR (lot E1, E4) : `si_porte` — le héros qui déclenche a cet objet dans son sac ou en main ; `sauf_porte` — il ne
+        // l'a PAS (Dread Moon q. 7 C : « If a hero opens it without wearing a Lunar Charm »). Sans héros qui déclenche, aucune des
+        // deux ne tient : rien à porter. Un seul lecteur, `PorteurObjet::porte()`.
         $porte = data_get($note, 'quand.si_porte');
-        if ($porte !== null) {
-            $objet = $this->catalogue->index('objets')[(string) $porte] ?? null;
-            if ($heros === null || $objet === null || ! $heros->inventaire()->where('objet_id', $objet->id)->exists()) {
-                return false;
-            }
+        if ($porte !== null && ! PorteurObjet::porte($heros, is_array($porte) ? array_map('strval', $porte) : (string) $porte)) {
+            return false;
+        }
+        $saufPorte = data_get($note, 'quand.sauf_porte');
+        if ($saufPorte !== null && ($heros === null || PorteurObjet::porte($heros, (string) $saufPorte))) {
+            return false;
         }
 
         // SALLE SANS MONSTRE (lot E2, *Against the Ogre Horde* q. 5 C : « be the sole occupants of the room for one hero's
@@ -170,7 +183,7 @@ final class NotesDeQuete
 
         return ! $quete->instancesMonstres()->where('etat', 'actif')->whereNotNull('position_x')->get()
             ->contains(fn (InstanceMonstre $m) => ($i = Salles::indexDe($salles, (int) $m->position_x, (int) $m->position_y)) !== null
-                && ($salles[$i]['id'] ?? null) === $id);
+                && Salles::designe((array) ($salles[$i] ?? []), $id));
     }
 
     /** Le rang d'une figure parmi les monstres POSÉS par l'auteur (`quete.monstres`), ou `null` si elle n'en est pas. */
@@ -214,7 +227,7 @@ final class NotesDeQuete
 
             // L'`id` de l'auteur est porté par la salle de la carte (`CarteConstruite`) : le moteur, lui, compte en index.
             return $index !== null
-                && data_get($quete->carte?->grille, "salles.{$index}.id") === $cible['salle'];
+                && Salles::designe((array) data_get($quete->carte?->grille, "salles.{$index}", []), (string) $cible['salle']);
         }
 
         if (array_key_exists('case', $cible)) {
@@ -326,9 +339,9 @@ final class NotesDeQuete
      * @param  list<array<string, mixed>>  $effets
      * @return array<string, mixed>
      */
-    public function jouerEffets(Quete $quete, array $effets, string $repere, ?Personnage $heros): array
+    public function jouerEffets(Quete $quete, array $effets, string $repere, ?Personnage $heros, string $declencheur = 'offre'): array
     {
-        return $this->jouer($quete, ['repere' => $repere, 'alors' => $effets], 'offre', $heros);
+        return $this->jouer($quete, ['repere' => $repere, 'alors' => $effets], $declencheur, $heros);
     }
 
     /**
@@ -493,6 +506,74 @@ final class NotesDeQuete
         $nom = \App\Models\Mobilier::find((int) ($grille['mobilier'][$index]['mobilier_id'] ?? 0))?->nom;
 
         return ['mobilier' => $index, 'retire' => true, 'nom' => $nom];
+    }
+
+    /**
+     * Lot E4 — LE GLISSEMENT D'UN MEUBLE : `MoteurMobilier::glisser()` est le seul point d'écriture de sa case. La note ne
+     * joue ce lecteur qu'après `glissadeBloquee()` (la case est libre, sauf un événement entre-temps : alors rien ne bouge
+     * et le résultat le dit, `glisse: false`). Une note ne glisse qu'au PREMIER niveau de ses effets (validation).
+     */
+    private function effetGlisserMeuble(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $index = (int) ($effet['mobilier'] ?? -1);
+
+        return ['mobilier' => $index, ...app(MoteurMobilier::class)->glisser($quete, $index, (string) ($effet['direction'] ?? ''))];
+    }
+
+    /**
+     * Lot E4 — la première glissade de la note que sa case d'arrivée empêche : `{mobilier, nom, raison}`, ou `null`. Lue
+     * avant toute consommation : c'est ce qui laisse la note armée (voir `signaler()`).
+     *
+     * @param  array<string, mixed>  $note
+     * @return array{mobilier: int, nom: ?string, raison: string}|null
+     */
+    private function glissadeBloquee(Quete $quete, array $note): ?array
+    {
+        foreach ((array) ($note['alors'] ?? []) as $effet) {
+            if (! is_array($effet) || ($effet['effet'] ?? null) !== MotsClesQuete::GLISSER_MEUBLE) {
+                continue;
+            }
+
+            $index = (int) ($effet['mobilier'] ?? -1);
+            $raison = app(MoteurMobilier::class)->raisonGlissade($quete, $index, (string) ($effet['direction'] ?? ''));
+
+            if ($raison !== null) {
+                $entree = (array) data_get($quete->carte?->grille, "mobilier.{$index}", []);
+                $nom = isset($entree['mobilier_id']) ? \App\Models\Mobilier::find((int) $entree['mobilier_id'])?->nom : null;
+
+                return ['mobilier' => $index, 'nom' => $nom, 'raison' => $raison];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Lot E4 — une note DONT LA GLISSADE EST BLOQUÉE s'annonce sans se jouer : aucun effet n'a eu lieu, rien n'est
+     * consommé, et le fil dit pourquoi le meuble ne bouge pas (`LignesEffetsAutomatiques::noteDeQuete()`).
+     *
+     * @param  array<string, mixed>  $note
+     * @param  array{mobilier: int, nom: ?string, raison: string}  $bloque
+     * @return array<string, mixed>
+     */
+    private function annonceGlissadeBloquee(Quete $quete, array $note, string $declencheur, ?Personnage $heros, array $bloque): array
+    {
+        $payload = [
+            'type' => 'note_de_quete',
+            'repere' => (string) ($note['repere'] ?? ''),
+            'declencheur' => $declencheur,
+            'personnage' => $heros?->nom,
+            'effets' => [['effet' => MotsClesQuete::GLISSER_MEUBLE, 'mobilier' => $bloque['mobilier'], 'nom' => $bloque['nom'],
+                'glisse' => false, 'raison' => $bloque['raison']]],
+        ];
+
+        app(TamponAnnonces::class)->annoncer(
+            $quete->groupe,
+            $payload,
+            $heros === null ? null : ['type' => 'personnage', 'id' => $heros->id, 'nom' => $heros->nom],
+        );
+
+        return $payload;
     }
 
     /**
@@ -757,7 +838,8 @@ final class NotesDeQuete
     /**
      * E4 — les figures `inactif` désignées s'éveillent (René, 2026-11-20 ; *Witch Lord* q. 7, porte B : « the magical ice
      * shatters and the Forgotten Legion moves to attack on Zargon's turn »). Le réveil des dormants
-     * (`MoteurDormants::eveillerParNote()`), annoncé au fil ; elles jouent à la phase suivante du MJ.
+     * (`MoteurDormants::eveillerDesignees()`, lot E4 : toute figure désignée encore endormie), annoncé au fil ; elles jouent à la
+     * phase suivante du MJ.
      */
     private function effetEveiller(Quete $quete, array $effet, ?Personnage $heros): array
     {
@@ -765,12 +847,30 @@ final class NotesDeQuete
         $figures = collect((array) ($effet['monstres'] ?? []))
             ->map(fn ($i) => $instances->get((int) $i))
             ->filter(fn ($m) => $m !== null && $m->etat === 'actif');
-        $fils = app(\App\Partie\MoteurDormants::class)->eveillerParNote($figures->values());
+        $fils = app(\App\Partie\MoteurDormants::class)->eveillerDesignees($figures->values());
         foreach ($fils as $fil) {
             app(TamponAnnonces::class)->annoncer($quete->groupe, $fil, null);
         }
 
         return ['eveilles' => array_column($fils, 'monstre')];
+    }
+
+    /**
+     * Lot E4 — LES FIGURES DÉSIGNÉES JOUENT LEUR TOUR MAINTENANT, avant les héros (*Spirit Queen's Torment* p. 8, quête 5 note B :
+     * « the undead take a turn before the heroes »). Les rangs (`monstres`) sont ceux de `quete.monstres`, lus comme `eveiller`.
+     * Le lecteur de la figure est `ResolveurTour::jouerTourDesFigures()` : une figure non révélée ou inactive ne joue pas.
+     */
+    private function effetJouerTour(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $instances = self::figuresPosees($quete);
+        $figures = collect((array) ($effet['monstres'] ?? []))
+            ->map(fn ($i) => $instances->get((int) $i))
+            ->filter(fn ($m) => $m !== null)
+            ->values()
+            ->all();
+
+        // Les noms de celles qui ONT joué (une figure inactive ou non révélée ne joue pas, et le fil ne le prétend pas).
+        return ['monstres' => app(ResolveurTour::class)->jouerTourDesFigures($quete->groupe, $quete, $figures)];
     }
 
     private function effetApparition(Quete $quete, array $effet, ?Personnage $heros): array
@@ -1133,6 +1233,79 @@ final class NotesDeQuete
     }
 
     /**
+     * Lot E4 (*Jungles of Delthrak* q. 11 E : « 5: The hero's maximum number of Mind Points increases by 1 ») — le MAXIMUM de Corps
+     * et/ou d'Esprit du héros qui déclenche augmente ; la valeur courante ne bouge pas. Le gain est noté sous `cle`, par héros, dans
+     * `quetes.drapeaux._maxima`, pour qu'un `reprendre_maximum` le retire. Rien du RPG : une note n'existe que dans une quête construite.
+     */
+    private function effetMaximum(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $cle = (string) ($effet['cle'] ?? '');
+        $body = max(0, (int) ($effet['body'] ?? 0));
+        $mind = max(0, (int) ($effet['mind'] ?? 0));
+
+        if ($heros === null || $cle === '' || $body + $mind === 0) {
+            return ['body' => 0, 'mind' => 0];
+        }
+
+        $heros->refresh();
+        $heros->pv_body_max = (int) $heros->pv_body_max + $body;
+        $heros->pv_mind_max = (int) $heros->pv_mind_max + $mind;
+        $heros->save();
+
+        $drapeaux = (array) $quete->relire('drapeaux')->drapeaux;
+        $cumul = (array) ($drapeaux['_maxima'][$heros->id][$cle] ?? []);
+        $drapeaux['_maxima'][$heros->id][$cle] = [
+            'body' => (int) ($cumul['body'] ?? 0) + $body,
+            'mind' => (int) ($cumul['mind'] ?? 0) + $mind,
+        ];
+        $quete->update(['drapeaux' => $drapeaux]);
+
+        return ['nom' => $heros->nom, 'body' => $body, 'mind' => $mind,
+            'pv_body_max' => (int) $heros->pv_body_max, 'pv_mind_max' => (int) $heros->pv_mind_max];
+    }
+
+    /**
+     * Lot E4 (*Jungles of Delthrak* q. 11 E : « If a hero attempts to drink more than once, the effects of any previous sacred
+     * blessing are reversed ») — reprend au héros qui déclenche les gains de maximum notés sous `cle` : le maximum redescend (jamais
+     * sous 1), la valeur courante se borne au nouveau maximum, la note est effacée (une seconde reprise ne reprend rien).
+     * ÉCRIT, faute de texte : un SOIN n'est pas repris (le livret ne dit pas comment défaire des points rendus) — seul le maximum
+     * l'est, c'est-à-dire ce que le livret nomme « effects » et que la quête peut mesurer.
+     */
+    private function effetReprendreMaximum(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $cle = (string) ($effet['cle'] ?? '');
+
+        if ($heros === null || $cle === '') {
+            return ['body' => 0, 'mind' => 0];
+        }
+
+        $drapeaux = (array) $quete->relire('drapeaux')->drapeaux;
+        $gain = $drapeaux['_maxima'][$heros->id][$cle] ?? null;
+
+        if (! is_array($gain)) {
+            return ['body' => 0, 'mind' => 0, 'nom' => $heros->nom];
+        }
+
+        $heros->refresh();
+        $body = min((int) ($gain['body'] ?? 0), max(0, (int) $heros->pv_body_max - 1));
+        $mind = min((int) ($gain['mind'] ?? 0), max(0, (int) $heros->pv_mind_max - 1));
+        $heros->pv_body_max = (int) $heros->pv_body_max - $body;
+        $heros->pv_mind_max = (int) $heros->pv_mind_max - $mind;
+        $heros->pv_body = min((int) $heros->pv_body, (int) $heros->pv_body_max);
+        $heros->pv_mind = min((int) $heros->pv_mind, (int) $heros->pv_mind_max);
+        $heros->save();
+
+        unset($drapeaux['_maxima'][$heros->id][$cle]);
+        if (($drapeaux['_maxima'][$heros->id] ?? []) === []) {
+            unset($drapeaux['_maxima'][$heros->id]);
+        }
+        $quete->update(['drapeaux' => $drapeaux]);
+
+        return ['nom' => $heros->nom, 'body' => $body, 'mind' => $mind,
+            'pv_body_max' => (int) $heros->pv_body_max, 'pv_mind_max' => (int) $heros->pv_mind_max];
+    }
+
+    /**
      * Lot E2 (*Jungles of Delthrak*, les cocons) — « one at a time and in order » : l'étape suivante, puis plus rien. Le
      * compteur est en base (`quetes.drapeaux._en_ordre`), sous le repère de la note et l'empreinte de ses étapes (deux suites
      * d'une même note ne se mêlent pas).
@@ -1248,16 +1421,48 @@ final class NotesDeQuete
 
         $equipement = app(\App\Partie\Equipement::class);
         $remplaces = [];
-        foreach ($this->herosDeLaQuete($quete) as $participant) {
-            if (! $participant->inventaire()->where('objet_id', $de->id)->exists()) {
+        // `du_heros` (lot E4, Dread Moon q. 9 C : « transform one Lunar Charm into lunarium ») : le héros qui déclenche, et UNE
+        // seule pièce de son inventaire. Sans cela, chaque porteur de la quête perdrait le sien.
+        $seule = ! empty($effet['du_heros']);
+        foreach ($seule ? ($heros === null ? [] : [$heros]) : $this->herosDeLaQuete($quete) as $participant) {
+            $lignes = $participant->inventaire()->where('objet_id', $de->id);
+            if (! $lignes->exists()) {
                 continue;
             }
-            $equipement->apresChangementDeJauges($participant, fn () => $participant->inventaire()->where('objet_id', $de->id)->update(['objet_id' => $par->id]));
+            $unique = $seule ? $lignes->first() : null;
+            $equipement->apresChangementDeJauges($participant, fn () => $unique !== null
+                ? $unique->update(['objet_id' => $par->id])
+                : $participant->inventaire()->where('objet_id', $de->id)->update(['objet_id' => $par->id]));
             $equipement->recalculerCombat($participant->fresh());
             $remplaces[] = $participant->nom;
         }
 
         return ['objet' => $de->nom, 'par' => $par->nom, 'remplaces' => $remplaces];
+    }
+
+    /**
+     * Lot E4 (*Rise of the Dread Moon* q. 6 D : « The mummy will crumble to dust ») — les figures désignées tombent, vaincues, sans
+     * qu'un héros les frappe : ni prime, ni relèvement, ni attaque. Elles sont comptées comme tombées : la note `mort` (et `morts`,
+     * `salle_videe`) les voit, comme la chute d'une figure par un piège. Ce n'est pas `retirer` : une figure qui FUIT ne tombe pas.
+     */
+    private function effetTomber(Quete $quete, array $effet, ?Personnage $heros): array
+    {
+        $poses = self::figuresPosees($quete);
+        $tombees = [];
+        $repere = $this->repereEnCours;
+        foreach (array_map('intval', (array) ($effet['monstres'] ?? [])) as $i) {
+            $figure = $poses[$i] ?? null;
+            if ($figure !== null && $figure->etat === 'actif') {
+                $figure->update(['etat' => 'vaincu', 'pv_body' => 0, 'position_x' => null, 'position_y' => null,
+                    'habillage' => [...(array) $figure->habillage, 'retire' => true]]);
+                $tombees[] = $figure->nomAffiche();
+                // Une chute signalée se joue comme les autres notes ; elle peut en déclencher d'autres (`morts`, `salle_videe`).
+                $this->signaler($quete->fresh(), MotsClesQuete::MORT, ['monstre' => $i], null);
+            }
+        }
+        $this->repereEnCours = $repere; // une note jouée en cascade ne doit pas changer le repère de celle-ci
+
+        return ['tombees' => $tombees];
     }
 
     /** Lot E2 (*Prophecy of Telor*, q. 6 C) — le héros qui déclenche avance sur le chemin imposé du total des dés. */

@@ -168,6 +168,9 @@ return [
         'Archer elfe' => 'elfe',
         'Guerrier elfe' => 'elfe',
         'Loup géant' => 'bete',
+        // Lot E4 (2026-11-28) : le loup-garou, loup géant maudit ; le gardien, squelette calciné (F9907 PDF 17, note E).
+        'Loup-garou' => 'bete',
+        'Gardien du réservoir' => 'mort_vivant',
         'Archimage elfe' => 'elfe',
         // The Frozen Horror
         'Ours polaire de guerre' => 'bete',

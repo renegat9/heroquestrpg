@@ -77,6 +77,82 @@ final class Salles
     }
 
     /**
+     * LES NOMS D'UNE SALLE — son `id`, puis ceux des salles qu'elle absorbe (lot E4, *Frozen Horror* q. 10 K : « the two
+     * small rooms to make one larger room »). Une salle fusionnée porte le nom de la PREMIÈRE de ses deux salles ; la
+     * seconde reste désignable, par une note comme par une règle : c'est ce que tout lecteur d'un identifiant de salle
+     * compare, à la place de `$salle['id'] === $nom`, pour qu'une règle qui nomme la salle absorbée ne tombe pas à côté.
+     *
+     * @param  array<string, mixed>  $salle
+     * @return list<string>
+     */
+    public static function nomsDe(array $salle): array
+    {
+        return [(string) ($salle['id'] ?? ''), ...array_map('strval', array_values((array) ($salle['fusionnees'] ?? [])))];
+    }
+
+    /**
+     * Le nom `$nom` désigne-t-il cette salle (son id ou un nom absorbé) ? Voir {@see nomsDe()}.
+     *
+     * @param  array<string, mixed>  $salle
+     */
+    public static function designe(array $salle, string $nom): bool
+    {
+        return in_array($nom, self::nomsDe($salle), true);
+    }
+
+    /**
+     * Deux salles se TOUCHENT-elles par un bord (un mur commun d'au moins une case) ? Un coin qui se touche ne compte pas :
+     * pas de mur commun, donc rien à fusionner. Compte chaque rectangle de chacune, ses `parties` comprises.
+     *
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>  $b
+     */
+    public static function touchent(array $a, array $b): bool
+    {
+        foreach (self::rectangles($a) as $r) {
+            foreach (self::rectangles($b) as $s) {
+                $cote = ($r['x'] + $r['l'] === $s['x'] || $s['x'] + $s['l'] === $r['x'])
+                    && min($r['y'] + $r['h'], $s['y'] + $s['h']) > max($r['y'], $s['y']);
+                $dessusDessous = ($r['y'] + $r['h'] === $s['y'] || $s['y'] + $s['h'] === $r['y'])
+                    && min($r['x'] + $r['l'], $s['x'] + $s['l']) > max($r['x'], $s['x']);
+
+                if ($cote || $dessusDessous) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * LA SALLE FUSIONNÉE de deux salles voisines — UN SEUL endroit qui construit une salle de plusieurs rectangles : le
+     * rectangle de `$a` reste le principal, et tout le reste (la partie en L de `$a`, puis `$b` en entier, ses parties
+     * comprises) devient ses `parties`. Entre deux rectangles d'une même salle il n'y a aucun mur (`Salles::cases()`,
+     * `contientCase()`) : le mur commun disparaît tout seul, de la carte comme de la révélation, de la fouille et de la
+     * ligne de vue. Le nom est celui de `$a`, et `$b` y est absorbé (`fusionnees`).
+     *
+     * Forme des rectangles d'entrée : celle du plateau (`l`/`h`). Forme rendue : la même.
+     *
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>  $b
+     * @return array<string, mixed>
+     */
+    public static function fusionner(array $a, array $b): array
+    {
+        $rectangles = self::rectangles($a);
+        $principal = array_shift($rectangles);
+        $autres = [...$rectangles, ...self::rectangles($b)];
+
+        return [
+            ...$a,
+            'x' => $principal['x'], 'y' => $principal['y'], 'l' => $principal['l'], 'h' => $principal['h'],
+            'parties' => array_map(static fn (array $r): array => ['x' => $r['x'], 'y' => $r['y'], 'l' => $r['l'], 'h' => $r['h']], $autres),
+            'fusionnees' => [...array_map('strval', array_values((array) ($a['fusionnees'] ?? []))), ...self::nomsDe($b)],
+        ];
+    }
+
+    /**
      * Toutes les cases d'une salle, rectangle principal d'abord, ligne par ligne.
      *
      * @param  array<string, mixed>  $salle

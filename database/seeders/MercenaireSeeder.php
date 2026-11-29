@@ -216,6 +216,19 @@ class MercenaireSeeder extends Seeder
                 'deplacement' => 8, 'attaque' => 0, 'defense' => 3, 'pv_body' => 2, 'pv_mind' => 1, 'prix' => 0,
                 'animal' => false, 'octroi_seul' => true, 'captif' => true, 'mode_captif' => 'figurine',
                 'description' => 'Un homme-plante captif, retenu par les racines de la jungle : il suit le héros qui le libère.'],
+
+            // ---- VANDER, l'elfe captif de *The Crypt of Perpetual Darkness* (G1798 PDF 5, p. 9, quête 2 « Jail Break », note X :
+            // « Vander the elf is being held captive by the Dread guards » ; « Vander- Use the stats shown on the Elf card for
+            // Vander. »). La carte de l'Elfe (G0978 p. 6-7, *First Light*, carte imprimée : Attack 2 · Defend 2 · Body 6 · Mind 4 ·
+            // « Movement … 2 Red Dice » · Shortsword, lue à l'image) donne : attaque 2 dés (l'épée courte de départ), défense
+            // 2 dés, Corps 6, Esprit 4, et DEUX dés rouges pour bouger (`deplacement_deux_des_rouges`). Captif FIGURINE : libéré au
+            // contact, il joue juste après son libérateur. Classique seul (`Mercenaire::RESERVES_AU_CLASSIQUE`).
+            // ⚠ Le sort de l'Elfe (trois sorts, un groupe) n'est PAS le sien : « use the stats » ne donne que le bloc de combat.
+            ['nom' => 'Vander', 'type' => 'captif_vander',
+                'deplacement' => 0, 'attaque' => 2, 'defense' => 2, 'pv_body' => 6, 'pv_mind' => 4, 'prix' => 0,
+                'capacites' => [\App\Models\GroupeMercenaire::DEPLACEMENT_DEUX_DES_ROUGES],
+                'animal' => false, 'octroi_seul' => true, 'captif' => true, 'mode_captif' => 'figurine',
+                'description' => 'L\'elfe, prisonnier de la garde du Dread : à libérer de la geôle et à ramener vivant jusqu\'au repaire, où il déchiffrera la carte.'],
         ];
 
         return $mercenaires;

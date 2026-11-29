@@ -154,11 +154,12 @@ class MobilierSeeder extends Seeder
                     ['issue' => 'piege', 'poids' => 1, 'piege' => 'Piège de Boule de Flammes'],
                 ]]],
 
-            // GLISSEMENT NON MODÉLISÉ (lot E3, 2026-11-28, *Crypt of Perpetual Darkness*) : « slide the throne one space » (G1798
-            // p. 23, PDF 12, quête 9, note C). Un meuble qui glisse d'une case pour révéler une porte secrète n'a AUCUN lecteur
-            // (`MotsClesMobilier` n'a pas de clé de glissement, `MotsClesQuete` pas de mouvement de meuble) : mécanique neuve, non
-            // ajoutée. La « chaise » de la quête 8 (salle F, « slide the chair down », G1798 p. 21, PDF 11, note F) est sans doute
-            // ce même trône, au même dessin (coussin, dossier capitonné) : elle n'a pas de ligne propre.
+            // GLISSEMENT (lot E4, 2026-11-28, `glisser_meuble`) : « slide the throne one space » (*Crypt of Perpetual Darkness*
+            // G1798 p. 23, quête 9, note C) — ce trône 1×1 glisse d'une case et révèle le passage derrière lui. La « chaise » de la
+            // quête 8 (salle F, G1798 p. 21, note F) est CE trône : la salle F dessine un établi d'alchimiste et, à côté, l'icône
+            // 1×1 à damier du trône (légende F2847 p. 33), vérifié à l'image le 2026-11-28. Le « bureau » de la quête 5 (salle D,
+            // p. 15) est l'ÉTABLI D'ALCHIMISTE : même dessin que la légende, tourné d'un demi-tour (fioles, mortier, cercle) —
+            // aucune ligne « Bureau » au catalogue, ce serait un doublon.
             // Un trône ne se fouille pas, il se dépouille : pierreries du dossier,
             // pièces oubliées sous l'assise. De l'or, ou rien.
             ['nom' => 'Trône', 'nom_anglais' => 'Throne', 'largeur' => 1, 'hauteur' => 1, 'difficulte_destruction' => 3, 'fouillable' => true, 'bloque_vue' => false,

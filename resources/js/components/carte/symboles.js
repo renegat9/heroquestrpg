@@ -57,6 +57,12 @@ export const PIEGE_ICONES = {
     // Lot E3 (2026-11-28), mode classique seul : le piège de GAZ d'un coffre (Spirit Queen q. 1, Mage du Miroir q. 7) —
     // un nuage (`cloud`) ; il ne se pose que sur un coffre (`coffres_pieges`), l'icône sert la légende et le journal.
     'Piège de gaz': 'cloud',
+    // Lot E4 (2026-11-28), mode classique seul : le Sommeil d'un coffre (*Spirit Queen's Torment* q. 4 D) — un croissant de lune ;
+    // le piège de porte (*Spirit Queen's Torment* q. 5 B), posé sur une case de porte ; les chausse-trappes CACHÉES
+    // (*Rise of the Dread Moon* p. 3) : jamais publiées sur la carte, l'icône ne sert que le journal et la légende.
+    'Piège de Sommeil': 'bedtime',
+    'Piège de porte': 'door_front',
+    'Chausse-trappes cachées': 'visibility_off',
     // Wizards of Morcar (pièges magiques, 2026-10-06, lot B) — trois pièges
     // qui ne peuvent pas être découverts par la fouille ni trouvés au hasard
     // (`detectable: false`), posés par la génération de donjon elle-même

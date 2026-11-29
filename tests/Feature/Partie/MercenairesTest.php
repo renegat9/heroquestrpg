@@ -551,7 +551,8 @@ it('donne aux alliés officiels leur Mind et leurs capacités de carte', functio
     // recrutable au hub.
     // + Sir Ragnar du livret de base (2026-11-20), Sigill et Udren (Spirit Queen, 2026-11-27) : captifs du classique seulement.
     // + Revelroot (lot E3, 2026-11-28) : captif du classique seulement, comme Sigill et Udren.
-    expect($allies)->toHaveCount(17, 'les 5 mercenaires humains, les 3 compagnons animaux, le Squelette Hearthkin et les huit captifs');
+    // + Vander (lot E4, 2026-11-28, Crypt of Perpetual Darkness q. 2) : captif du classique seulement, stats de la carte de l'Elfe.
+    expect($allies)->toHaveCount(18, 'les 5 mercenaires humains, les 3 compagnons animaux, le Squelette Hearthkin et les neuf captifs');
     expect((bool) $allies['Gothar']->captif)->toBeTrue()
         ->and((bool) $allies['Gothar']->octroi_seul)->toBeTrue();
 

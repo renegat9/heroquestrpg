@@ -86,6 +86,7 @@ final class LibellesCapacitesMonstre
         'increvable_une_fois' => 'tombe à 1 PV au lieu de 0, une fois',
         'metamorphe' => 'change de forme à chaque mort',
         'meteore' => 'riposte par un météore',
+        'morsure_loup_garou' => 'sa morsure maudit',
         'mouvement_apres_sort' => 'se déplace après son sort',
         'passif_jusqua' => 'immobile jusqu\'à son réveil',
         'racines_entravantes' => 'racines entravantes',

@@ -602,6 +602,12 @@ trait LignesEffetsAutomatiques
     {
         $cible = $a['cible']['nom'] ?? null;
 
+        // Lot E4 (mode classique) : la quête a un repaire des voleurs — l'objet y est entreposé, pas perdu.
+        if (isset($a['repaire'])) {
+            return [['texte' => ((string) ($a['monstre'] ?? 'Le voleur')).' s\'échappe avec '.((string) ($a['objet'] ?? 'l\'objet volé'))
+                .($cible !== null ? " de {$cible}" : '').' : il l\'emporte dans son repaire', 'ton' => 'echec']];
+        }
+
         return [['texte' => ((string) ($a['objet'] ?? 'L\'objet volé')).($cible !== null ? " de {$cible}" : '').' est perdu pour de bon : '
             .((string) ($a['monstre'] ?? 'le voleur')).' est sorti de la vue des héros', 'ton' => 'echec']];
     }
@@ -895,6 +901,24 @@ trait LignesEffetsAutomatiques
                         $lignes[] = ['texte' => ($effet['nom'] ?? 'Le meuble').' disparaît', 'ton' => 'info'];
                     }
                     break;
+                // Lot E4 (*Crypt of Perpetual Darkness*) : le meuble glisse d'une case et dégage ce qu'il cachait ; ou sa case
+                // d'arrivée n'est pas libre, et la note reste armée (`NotesDeQuete::annonceGlissadeBloquee()`).
+                case 'glisser_meuble':
+                    $nomMeuble = (string) ($effet['nom'] ?? 'Le meuble');
+                    if (! empty($effet['glisse'])) {
+                        $dx = (int) ($effet['vers']['x'] ?? 0) - (int) ($effet['de']['x'] ?? 0);
+                        $dy = (int) ($effet['vers']['y'] ?? 0) - (int) ($effet['de']['y'] ?? 0);
+                        $cap = match (true) {
+                            $dy < 0 => 'vers le nord',
+                            $dx > 0 => 'vers l\'est',
+                            $dy > 0 => 'vers le sud',
+                            default => 'vers l\'ouest',
+                        };
+                        $lignes[] = ['texte' => "{$nomMeuble} glisse d'une case {$cap}", 'ton' => 'info'];
+                    } elseif (($effet['raison'] ?? null) !== 'detruit') {
+                        $lignes[] = ['texte' => "{$nomMeuble} ne bouge pas : sa case d'arrivée n'est pas libre", 'ton' => 'info'];
+                    }
+                    break;
                 case 'murer_porte':
                     if (! empty($effet['muree'])) {
                         $lignes[] = ['texte' => 'Une porte se ferme et disparaît dans le mur !', 'ton' => 'subit'];
@@ -1071,6 +1095,21 @@ trait LignesEffetsAutomatiques
                         $lignes[] = ['texte' => ($retabli['nom'] ?? 'Un héros').' retrouve son Esprit d\'avant ('.(int) ($retabli['pv_mind'] ?? 0).')', 'ton' => 'succes'];
                     }
                     break;
+                // Lot E4 (*Jungles of Delthrak* q. 11 E) : le maximum gagné par une note ou un geste, et le maximum repris.
+                case 'maximum':
+                    if ((int) ($effet['body'] ?? 0) + (int) ($effet['mind'] ?? 0) > 0) {
+                        $gains = array_filter([(int) ($effet['body'] ?? 0) > 0 ? '+'.(int) $effet['body'].' Corps' : null,
+                            (int) ($effet['mind'] ?? 0) > 0 ? '+'.(int) $effet['mind'].' Esprit' : null]);
+                        $lignes[] = ['texte' => ($effet['nom'] ?? $heros).' gagne '.implode(' et ', $gains).' au maximum (Corps '
+                            .(int) ($effet['pv_body_max'] ?? 0).', Esprit '.(int) ($effet['pv_mind_max'] ?? 0).')', 'ton' => 'succes'];
+                    }
+                    break;
+                case 'reprendre_maximum':
+                    if ((int) ($effet['body'] ?? 0) + (int) ($effet['mind'] ?? 0) > 0) {
+                        $lignes[] = ['texte' => ($effet['nom'] ?? $heros).' perd le maximum gagné plus tôt (Corps '
+                            .(int) ($effet['pv_body_max'] ?? 0).', Esprit '.(int) ($effet['pv_mind_max'] ?? 0).')', 'ton' => 'subit'];
+                    }
+                    break;
                 case 'avancer_sur_chemin':
                     if (isset($effet['total'])) {
                         $lignes[] = ['texte' => ($effet['nom'] ?? $heros).' lance '.count((array) ($effet['faces'] ?? [])).' dé(s) : '.(int) $effet['total']
@@ -1119,6 +1158,11 @@ trait LignesEffetsAutomatiques
                     $lignes[] = ['texte' => 'Sort de Dread : '.($effet['sort'] ?? 'une invocation').(isset($effet['de']) ? ' (dé : '.(int) $effet['de'].')' : '').' — '
                         .($noms->isEmpty() ? 'aucune place pour les figures, rien ne paraît' : 'surgissent : '.$noms->countBy()->map(fn (int $n, string $nom) => "{$n} {$nom}")->implode(', ')),
                         'ton' => $noms->isEmpty() ? 'info' : 'subit'];
+                    break;
+                case 'jouer_tour':
+                    // Lot E4 : les figures désignées jouent MAINTENANT, avant les héros ; chacune s'annonce par son action.
+                    $jouent = collect((array) ($effet['monstres'] ?? []));
+                    $lignes[] = ['texte' => $jouent->isEmpty() ? 'Aucune figure ne joue' : 'Les figures jouent avant les héros : '.$jouent->implode(', '), 'ton' => 'info'];
                     break;
                 case 'ouvrir_porte':
                     // Lot K5a : une porte déjà ouverte ne se raconte pas.

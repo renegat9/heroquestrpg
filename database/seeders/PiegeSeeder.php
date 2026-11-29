@@ -370,6 +370,41 @@ class PiegeSeeder extends Seeder
             // (`fouille_tresor`), pas ce piège.
             ['nom' => 'Piège de gaz', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'unique',
                 'effet' => ['declencheur' => 'ouverture_tresor', 'degats_pv_body' => 1]],
+
+            // ===== Lot E4 (2026-11-28) — trois pièges de livret, mode classique seulement (`MoteurPieges::RESERVES_AU_CLASSIQUE`) =====
+
+            // PIÈGE DE SOMMEIL d'un coffre (*Spirit Queen's Torment* p. 7, quête 4, note D) : « a Sleep spell is cast on up to two
+            // of the heroes in this room. Both secret doors then open. » Éphémère comme le Piège de Boule de Flammes : posé par
+            // `coffres_pieges[]`, déclenché par la fouille du trésor (`CoffresPieges::declencher()`). `sort_cibles: 2` dit « up to
+            // two » ; le sort est le Sommeil du catalogue (`SortDreadSeeder`), par `MoteurDread::lancerSortDePiege()`. Les portes
+            // secrètes NE sont PAS dans le piège : la note du livret les ouvre (`piege_declenche` sur la salle).
+            // `desarmable: oui` : « before the trap is disarmed » — le désamorçage d'un coffre existe déjà (E1).
+            ['nom' => 'Piège de Sommeil', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'unique',
+                'boite' => 'spirit_queen',
+                'effet' => [
+                    'declencheur' => 'ouverture_tresor',
+                    'sort_dread' => 'Sommeil',
+                    'sort_cibles' => 2,
+                ]],
+
+            // PIÈGE DE PORTE (*Spirit Queen's Torment* p. 8, quête 5, note B) : « Both doors are trapped. If either door is opened
+            // without disarming the trap, both doors open and the undead take a turn before the heroes! » Posé SUR une case d'une
+            // porte (`quete.pieges[]`, `par_note` : aucune marche ne le déclenche). Il part à l'OUVERTURE À LA MAIN de sa porte
+            // (`ResolveurTour::resoudreOuvrirPorte()` → `MoteurPieges::declencherParNote()` → `declencherSurCase()`), sans dégât, et
+            // jette le signal `piege_declenche` sur sa case : ce que la porte fait ensuite est dans les NOTES de la quête
+            // (`ouvrir_porte`, `jouer_tour`). Détecté et désamorcé comme tout piège de sol.
+            ['nom' => 'Piège de porte', 'detectable' => true, 'desarmable' => 'oui', 'usage' => 'unique',
+                'boite' => 'spirit_queen',
+                'effet' => ['declencheur' => 'ouverture_porte']],
+
+            // CHAUSSE-TRAPPES CACHÉES (*Rise of the Dread Moon* p. 3, « Caltrops » ; p. 4 : l'Éthéré y est insensible) : « Do not
+            // place a hidden caltrops tile on the board unless a hero moves onto the caltrops square and triggers it. A monster
+            // never triggers a hidden caltrops tile » ; le jet, un dé de combat : bouclier blanc = le pas continue, autre face =
+            // le pas s'arrête. Aucun dégât. Jamais trouvée (`detectable: false`), jamais désamorcée (le livret ne dit aucun geste) :
+            // posée dans la couche `chausse_trappes` avec `cachee` (`CarteConstruite`), lue par `tronquerSurChausseTrappes()`.
+            // `usage: persistant` : elle se rétablit après chaque pas, elle ne s'use pas.
+            ['nom' => 'Chausse-trappes cachées', 'detectable' => false, 'desarmable' => 'non', 'usage' => 'persistant',
+                'effet' => ['chausse_trappes' => true]],
         ];
 
         foreach ($pieges as $piege) {

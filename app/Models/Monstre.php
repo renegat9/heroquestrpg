@@ -18,6 +18,8 @@ class Monstre extends Model
     public const RESERVES_AU_CLASSIQUE = [
         'Sentinelle de pierre', 'Momie arcanique', 'Voldrung', 'Vilor', 'Krag', 'Kelvinos',
         'Guerrier du Dread d\'élite', 'Estafier ennemi', 'Arbalétrier ennemi', 'Main de sorcière',
+        // Lot E4 (2026-11-28) : le Gardien du réservoir (Delthrak q. 11 E) et le Loup-garou (Mage of the Mirror q. 7, errant).
+        'Gardien du réservoir', 'Loup-garou',
     ];
 
     protected $fillable = [

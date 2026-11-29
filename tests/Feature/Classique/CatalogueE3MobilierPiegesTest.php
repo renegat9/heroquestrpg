@@ -40,7 +40,8 @@ use Tests\Feature\Classique\DocumentExemple;
  *   - Piège de coffre à dégât fixe, flèche de statue comprise : AUCUNE ligne, `coffres_pieges[].degats` suffit.
  *   - Stalactite : déjà au catalogue ; une figure qui marche dessus ne la déclenche pas (aucune clé : c'est structurel).
  *   - Piège d'errants invisible : une NOTE de case (entrée, jouée une fois : arrêt + errants), pas une ligne `pieges`.
- *   - Bureau, Chaise, Lutrin, Piège de sommeil, Chausse-trappes cachées, Piège de porte : NON ajoutés (mécanique neuve, ou
+ *   - Piège de sommeil, Chausse-trappes cachées, Piège de porte : ajoutés au lot E4 (`PiegesLivretE4Test`).
+ *   - Bureau, Chaise, Lutrin : NON ajoutés (mécanique neuve, ou
  *     emprise non tranchée). Leur absence est épinglée à la fin, pour qu'aucune ligne décorative n'apparaisse.
  */
 beforeEach(function () {
@@ -261,13 +262,11 @@ it('le piège d\'errants invisible : une note de case, jouée UNE fois ; une sec
 // ---------------------------------------------------------------- 6. Les éléments écartés : épinglés
 
 it('les éléments écartés du lot E3 n\'ont AUCUNE ligne au catalogue : leur mécanique n\'existe pas encore', function () {
-    // Piège de sommeil : un piège ne lance que des sorts de DÉGÂTS (`MoteurDread::lancerSortDePiege()`), jamais le Sommeil.
-    // Chausse-trappes cachées : la sortie est « arrêt sans dégât sur un jet non blanc, sans fin de tour » — ni `des_combat`
-    // ni `esquive_sur_bouclier` ne disent cela. Piège de porte : une porte piégée qui en ouvre deux, et des morts-vivants qui
-    // jouent avant les héros — aucun piège de porte n'existe. Bureau, Chaise : glissement d'un meuble, aucun lecteur.
-    // Lutrin : emprise non tranchée (dessin mesuré ≈ 1,6 × 2,5 cases : 2×2 ou 2×3), et son texte n'a pas de déclencheur.
-    expect(Piege::whereIn('nom', ['Piège de sommeil', 'Chausse-trappes cachées', 'Piège de porte'])->count())->toBe(0)
-        ->and(Mobilier::whereIn('nom', ['Bureau', 'Chaise', 'Lutrin'])->count())->toBe(0);
+    // Lot E4 : Piège de sommeil, Chausse-trappes cachées et Piège de porte ont leur mécanique désormais — ils sont au catalogue,
+    // et `PiegesLivretE4Test` les joue. Restent écartés : Bureau, Chaise (glissement d'un meuble, aucun lecteur) et Lutrin
+    // (emprise non tranchée : dessin mesuré ≈ 1,6 × 2,5 cases, 2×2 ou 2×3 ; son texte n'a pas de déclencheur).
+    expect(Mobilier::whereIn('nom', ['Bureau', 'Chaise', 'Lutrin'])->count())->toBe(0)
+        ->and(Piege::whereIn('nom', ['Piège de Sommeil', 'Chausse-trappes cachées', 'Piège de porte'])->count())->toBe(3);
 });
 
 it('un piège de coffre ne se pose pas au sol : la validation le refuse en le nommant', function () {

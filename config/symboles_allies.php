@@ -55,6 +55,9 @@ return [
         // Lot E3 (classique seul, 2026-11-28) : le captif Revelroot a une TUILE dans le livret (note A, F9907 PDF 11), pas
         // encore extraite — « à reprendre », pas un jeton absent.
         'Revelroot' => 'à reprendre : « Use Revelroot\'s tile to represent them on the board » (Jungles of Delthrak, F9907 PDF 11, note A) ; la tuile n\'est pas encore extraite.',
+        // Lot E4 (classique seul, 2026-11-28) : Vander n'a ni jeton ni tuile lus. Sa note (G1798 PDF 5, p. 9, quête 2, note X) renvoie à
+        // « the Elf card » : la figure est celle de l'Elfe, sans jeton propre dessiné dans le livret.
+        'Vander' => 'pas de jeton extrait : G1798 (PDF 5, p. 9, quête 2) le renvoie à la carte de l\'Elfe (« Use the stats shown on the Elf card »), sans jeton lu.',
         'Ogre mercenaire' => '« Ogre Mercenaries » (Against the Ogre Horde, F9528 PDF 8) : une règle de recrutement, sans figurine nommée ; aucune légende de carte ni planche ne le dessine',
         'Loup' => '« Wolf » (Against the Ogre Horde) : seulement en photo de figurine, dans la liste des composants (F9528 PDF 3) ; aucune légende de carte ni planche ne le dessine en jeton',
         'Croc-sabre' => '« Saberfang Ally » (Jungles of Delthrak) : seulement en photo de figurine, dans la liste des composants (F9907 PDF 2) ; aucune légende de carte ni planche ne le dessine en jeton',

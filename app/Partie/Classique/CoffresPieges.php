@@ -9,9 +9,12 @@ use App\Models\Groupe;
 use App\Models\Personnage;
 use App\Models\Piege;
 use App\Models\Quete;
+use App\Models\SortDread;
 use App\Partie\MoteurDegats;
+use App\Partie\MoteurDread;
 use App\Partie\MoteurPieges;
 use App\Partie\Salles;
+use App\Support\Journal;
 
 /**
  * LE COFFRE PIÉGÉ DE L'AUTEUR (mode classique, lot E1, 2026-11-22) — point de passage unique de `quete.coffres_pieges`
@@ -47,6 +50,7 @@ final class CoffresPieges
         private readonly CatalogueConstructeur $catalogue,
         private readonly MoteurPieges $pieges,
         private readonly MoteurDegats $degats,
+        private readonly MoteurDread $dread,
     ) {}
 
     /**
@@ -56,12 +60,13 @@ final class CoffresPieges
      */
     public function actif(Quete $quete, int $salleIndex): ?array
     {
-        $id = (string) data_get($quete->carte?->grille, "salles.{$salleIndex}.id", '');
+        $salle = (array) data_get($quete->carte?->grille, "salles.{$salleIndex}", []);
+        $id = (string) ($salle['id'] ?? '');
         if ($id === '' || ! $quete->estConstruite()) {
             return null;
         }
         foreach ((array) ($quete->documentConstruit()['coffres_pieges'] ?? []) as $doc) {
-            if (is_array($doc) && ($doc['salle'] ?? null) === $id) {
+            if (is_array($doc) && Salles::designe($salle, (string) ($doc['salle'] ?? ''))) {
                 $etat = $this->etats($quete)[$id] ?? null;
 
                 return in_array($etat, [self::DESAMORCE, self::DECLENCHE], true) ? null : ['doc' => $doc, 'salle' => $id, 'etat' => $etat];
@@ -71,12 +76,15 @@ final class CoffresPieges
         return null;
     }
 
-    /** Trouvé par une fouille des pièges, et encore dangereux : le menu offre de le désamorcer. */
+    /**
+     * Trouvé par une fouille des pièges, et encore dangereux : le menu offre de le désamorcer. Un coffre `indesarmable` (lot E4,
+     * *Rise of the Dread Moon* q. 7 C : « This trap cannot be detected or disarmed ») ne s'offre jamais.
+     */
     public function aDesamorcer(Quete $quete, int $salleIndex): ?array
     {
         $coffre = $this->actif($quete, $salleIndex);
 
-        return ($coffre['etat'] ?? null) === self::DECOUVERT ? $coffre : null;
+        return ($coffre['etat'] ?? null) === self::DECOUVERT && empty($coffre['doc']['indesarmable']) ? $coffre : null;
     }
 
     /** Le nom du piège, tel qu'on le montre. */
@@ -93,7 +101,8 @@ final class CoffresPieges
     public function decouvrir(Quete $quete, int $salleIndex): ?array
     {
         $coffre = $this->actif($quete, $salleIndex);
-        if ($coffre === null || $coffre['etat'] === self::DECOUVERT) {
+        // `introuvable` (lot E4) : aucune fouille des pièges ne le trouve — seul son ouverture le déclenche.
+        if ($coffre === null || $coffre['etat'] === self::DECOUVERT || ! empty($coffre['doc']['introuvable'])) {
             return null;
         }
         $this->marquer($quete, $coffre['salle'], self::DECOUVERT);
@@ -118,9 +127,22 @@ final class CoffresPieges
         if ($coffre === null) {
             return null;
         }
+        // `sauf_porte` (lot E4, Dread Moon q. 7 C : « If a hero opens it without wearing a Lunar Charm, they lose 2 Body Points ») :
+        // celui qui porte l'objet ouvre le coffre sans risque — il est désamorcé, pour tout le monde.
+        if (isset($coffre['doc']['sauf_porte']) && PorteurObjet::porte($personnage, (string) $coffre['doc']['sauf_porte'])) {
+            $this->marquer($quete, $coffre['salle'], self::DESAMORCE);
+
+            return null;
+        }
         $this->marquer($quete, $coffre['salle'], self::DECLENCHE);
         $doc = $coffre['doc'];
         $piege = $this->piege($coffre);
+
+        // LOT E4 — UN SORT SUR QUELQUES HÉROS DE LA SALLE (`sort_cibles`, *Spirit Queen's Torment* p. 7 : « a Sleep spell is cast
+        // on up to two of the heroes in this room »). Le fouilleur ne subit rien de plus : son tour s'arrête, comme tout piège de coffre.
+        if ($piege !== null && (int) data_get($piege->effet, 'sort_cibles', 0) > 0) {
+            return $this->sortDeLaSalle($groupe, $quete, $personnage, $etat, $salleIndex, $piege, (int) data_get($piege->effet, 'sort_cibles', 0));
+        }
 
         // TOUTE LA SALLE : chaque héros debout de la salle subit les dégâts de l'auteur, sans défense — la forme « zone »
         // du fil (`JournalCombat::piegeDeclenche()`, une ligne par victime). Le fouilleur s'arrête, pas les autres.
@@ -154,6 +176,53 @@ final class CoffresPieges
         }
 
         return $this->pieges->declencherEphemere($groupe, $personnage, $etat, $piege, 'fouille_tresor', narrer: false);
+    }
+
+    /**
+     * LOT E4 — le sort du piège frappe les héros de la salle qu'il désigne, au plus `sort_cibles`. Qui les désigne, le livret ne
+     * le dit pas : le moteur prend, comme pour un sort de contrôle du MJ (`MoteurDread::cibleControle()`), les plus faibles en
+     * Esprit d'abord (`attribut_mind`, puis id), parmi les héros DEBOUT dans la salle, non tombés et pas déjà sous la condition.
+     * Une seule ligne `sort_dread` pour la salle, lue par `JournalCombat::piegeDeclenche()`.
+     *
+     * @return array<string, mixed>
+     */
+    private function sortDeLaSalle(Groupe $groupe, Quete $quete, Personnage $personnage, EtatPersonnageQuete $etat, int $salleIndex, Piege $piege, int $nombre): array
+    {
+        $nomSort = (string) data_get($piege->effet, 'sort_dread', '');
+        $condition = (string) data_get(SortDread::where('nom', $nomSort)->first()?->effet, 'condition_appliquee', 'Étourdi');
+        $grille = (array) ($quete->carte?->grille ?? []);
+
+        $victimes = $quete->etatsPersonnages()->with('personnage')->get()
+            ->filter(fn (EtatPersonnageQuete $e) => ! $e->tombe && $e->position_x !== null && $e->personnage !== null
+                && Salles::indexDe((array) ($grille['salles'] ?? []), (int) $e->position_x, (int) $e->position_y) === $salleIndex
+                && ! $this->dread->herosSousCondition($e->personnage, $condition))
+            ->sortBy(fn (EtatPersonnageQuete $e) => (int) $e->personnage->attribut_mind * 1000000 + (int) $e->personnage_id)
+            ->take($nombre)
+            ->values();
+
+        $resultats = [];
+        foreach ($victimes as $victime) {
+            $resultats = [...$resultats, ...$this->dread->lancerSortDePiege($quete, $nomSort, $victime, $piege->nom)['resultats']];
+        }
+
+        $etat->refresh()->update(['a_joue' => true]);
+        $this->pieges->signalerDeclenchement($quete, (int) $etat->position_x, (int) $etat->position_y, $personnage);
+
+        $payload = [
+            'type' => 'piege_declenche',
+            'contexte' => 'fouille_tresor',
+            'ephemere' => true,
+            'piege' => ['nom' => $piege->nom],
+            'personnage' => ['id' => $personnage->id, 'nom' => $personnage->nom],
+            'sort_dread' => ['type' => 'sort_dread', 'sort' => $nomSort, 'condition' => $condition, 'lanceur' => ['nom' => 'Le piège'], 'resultats' => $resultats],
+            'degats' => 0,
+            'tombe' => false,
+            'fin_de_tour' => true,
+        ];
+
+        Journal::ajouter($groupe, 'action', $payload, ['type' => 'personnage', 'id' => $personnage->id, 'nom' => $personnage->nom]);
+
+        return $payload;
     }
 
     private function piege(array $coffre): ?Piege

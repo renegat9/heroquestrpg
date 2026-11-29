@@ -1404,6 +1404,7 @@ final class ResolveurTour
         // plus bas ET après la résolution complète, dans `resoudre()`).
         $tronque = $this->tronquerSurChausseTrappes(
             $quete, $this->tronquerSurGlace($quete, $this->tronquerSurRacines($quete, $chemin, $personnage), $personnage), $personnage,
+            null, true,
         );
 
         // PONT DE CORDE (mode classique, lot E2 — F9907 q. 15 C) : la première case de pont du trajet lance le dé rouge, une
@@ -4229,10 +4230,15 @@ final class ResolveurTour
      * déjà — sinon un héros qui pose sa tuile puis reprend son mouvement se
      * piégerait lui-même.
      *
+     * LOT E4 (mode classique, *Rise of the Dread Moon* p. 3) — une chausse-trappe CACHÉE (`cachee: true`, posée par
+     * `CarteConstruite` pour `chausse-trappes-cachees`) ne s'arrête QUE les héros : « a monster never triggers a hidden caltrops
+     * tile ». Son jet et son arrêt sont ceux de la tuile posée — ce point de passage reste le seul. `$annoncer` (la marche réelle,
+     * jamais un aperçu) publie chaque jet sur le fil (`piege_declenche`, `contexte: pas`), et seulement pour une quête construite.
+     *
      * @param  list<array{x: int, y: int}>  $chemin
      * @return list<array{x: int, y: int}>
      */
-    private function tronquerSurChausseTrappes(Quete $quete, array $chemin, ?Personnage $personnage = null): array
+    private function tronquerSurChausseTrappes(Quete $quete, array $chemin, ?Personnage $personnage = null, ?InstanceMonstre $monstre = null, bool $annoncer = false): array
     {
         $tuiles = $this->chausseTrappes($quete);
 
@@ -4242,13 +4248,23 @@ final class ResolveurTour
 
         $ignoreTerrain = $personnage !== null && $this->talents->a($personnage, 'ignore_terrain_entravant');
 
+        // ⚠ Le trajet d'un MONSTRE commence par sa case de départ (repiquée en tête) : elle n'est jamais « entrée ». Celui d'un
+        // HÉROS ne la contient pas : sa case 0 est la première case franchie, et doit être testée. Le mode classique le fait
+        // (lot E4) ; le RPG garde son ancienne garde, branche isolée — défaut connu, à décider séparément.
+        $premiere = ($monstre !== null || ! $quete->estConstruite()) ? 1 : 0;
+
         foreach ($chemin as $index => $case) {
-            if ($index === 0) {
+            if ($index < $premiere) {
                 continue;
             }
 
             $piegee = array_filter($tuiles, fn (array $t) => (int) $t['x'] === (int) $case['x']
                 && (int) $t['y'] === (int) $case['y']);
+
+            // Lot E4 : une chausse-trappe CACHÉE ne s'arrête jamais une figure (« a monster never triggers a hidden caltrops tile »).
+            if ($monstre !== null) {
+                $piegee = array_filter($piegee, fn (array $t) => ! ($t['cachee'] ?? false));
+            }
 
             if ($piegee === []) {
                 continue;
@@ -4269,7 +4285,30 @@ final class ResolveurTour
                 continue;
             }
 
-            if ($this->des->deCombat() === FaceDeCombat::BouclierBlanc) {
+            $face = $this->des->deCombat();
+            $arrete = $face !== FaceDeCombat::BouclierBlanc;
+            $cachee = (bool) (collect($piegee)->first()['cachee'] ?? false);
+
+            if ($annoncer && $quete->estConstruite()) {
+                $acteur = $monstre !== null
+                    ? ['type' => 'monstre', 'id' => $monstre->id, 'nom' => $monstre->nomAffiche()]
+                    : ['type' => 'personnage', 'id' => $personnage?->id, 'nom' => $personnage?->nom];
+
+                app(TamponAnnonces::class)->annoncer($quete->groupe, [
+                    'type' => 'piege_declenche',
+                    'contexte' => 'pas',
+                    'piege' => ['nom' => $cachee ? 'Chausse-trappes cachées' : 'Chausse-trappes'],
+                    'personnage' => $personnage === null ? null : ['id' => $personnage->id, 'nom' => $personnage->nom],
+                    'monstre' => $monstre?->nomAffiche(),
+                    'case' => ['x' => (int) $case['x'], 'y' => (int) $case['y']],
+                    'faces' => [$face->value],
+                    'arret' => $arrete,
+                    'degats' => 0,
+                    'fin_de_tour' => false,
+                ], $acteur);
+            }
+
+            if (! $arrete) {
                 continue;
             }
 
@@ -4926,9 +4965,10 @@ final class ResolveurTour
             return false;
         }
 
+        // Lot E4 : une chausse-trappe CACHÉE ne se retire jamais — elle se rétablit d'elle-même, cachée, après chaque pas.
         $restantes = array_values(array_filter(
             $this->chausseTrappes($quete),
-            fn (array $t) => (int) $t['x'] !== $x || (int) $t['y'] !== $y,
+            fn (array $t) => ($t['cachee'] ?? false) === true || (int) $t['x'] !== $x || (int) $t['y'] !== $y,
         ));
 
         if (count($restantes) === count($this->chausseTrappes($quete))) {
@@ -9742,7 +9782,82 @@ final class ResolveurTour
 
         Journal::ajouter($groupe, 'action', $payload, $acteur);
 
+        // PIÈGES DE PORTE (lot E4, *Spirit Queen's Torment* p. 8, quête 5 note B) : une porte OUVERTE À LA MAIN déclenche ses
+        // pièges de porte armés, APRÈS son ouverture et la révélation de sa salle. Ce que la porte fait ensuite est dans les notes.
+        $this->declencherPiegesDePorte($groupe, $quete, (int) $cible['index'], $personnage, $etat);
+
         return $payload;
+    }
+
+    /**
+     * PIÈGES DE PORTE (mode classique, lot E4) : chaque piège ARMÉ de `pieges` qui porte le déclencheur `ouverture_porte` et
+     * se pose sur une case de la porte qu'on vient d'ouvrir part, annoncé (`TamponAnnonces`, pas un second tampon). Le piège
+     * ne fait que son signal `piege_declenche` : `NotesDeQuete` joue ce que la quête écrit (`ouvrir_porte`, `jouer_tour`).
+     * Classique seulement : une quête RPG n'a jamais de piège de porte.
+     */
+    private function declencherPiegesDePorte(Groupe $groupe, Quete $quete, int $index, Personnage $personnage, EtatPersonnageQuete $etat): void
+    {
+        $carte = $quete->carte;
+        $porte = $carte === null ? null : data_get($carte->grille, "portes.{$index}");
+
+        if (! $quete->estConstruite() || ! is_array($porte)) {
+            return;
+        }
+
+        foreach ((array) ($carte->grille['pieges'] ?? []) as $rang => $entree) {
+            if (! in_array($entree['etat'] ?? null, \App\Partie\MoteurPieges::ETATS_ARMES, true)
+                || data_get(\App\Models\Piege::find($entree['piege_id'] ?? null), 'effet.declencheur') !== 'ouverture_porte') {
+                continue;
+            }
+
+            $sur = collect(\App\Partie\Grille::casesPorte($porte))->contains(fn (array $c) => (int) $c['x'] === (int) $entree['x']
+                && (int) $c['y'] === (int) $entree['y']);
+
+            if (! $sur) {
+                continue;
+            }
+
+            $resultat = $this->pieges->declencherParNote($groupe, $carte, (int) $rang, $personnage, $etat);
+
+            if ($resultat !== null) {
+                app(TamponAnnonces::class)->annoncer($groupe, $resultat, ['type' => 'personnage', 'id' => $personnage->id, 'nom' => $personnage->nom]);
+            }
+        }
+    }
+
+    /**
+     * JOUER TOUR (mode classique, lot E4, *Spirit Queen's Torment* p. 8, quête 5 note B : « the undead take a turn before the
+     * heroes ») : les figures désignées par la note jouent leur tour MAINTENANT, comme une embuscade qui surgit
+     * (`declencherEmbuscade()`), sans la révélation. Seules comptent les figures ACTIVES, RÉVÉLÉES et non contrôlées ; une figure
+     * qu'aucune salle révélée n'a encore montrée ne joue pas. Chaque action est annoncée (`TamponAnnonces`).
+     *
+     * @param  list<InstanceMonstre>  $figures
+     * @return list<string> les noms des figures qui ont joué
+     */
+    public function jouerTourDesFigures(Groupe $groupe, Quete $quete, array $figures): array
+    {
+        $joueurs = [];
+
+        foreach ($figures as $figure) {
+            $instance = $figure->fresh();
+
+            if ($instance === null || $instance->etat !== 'actif' || ! $instance->revele || $instance->controle_par !== null) {
+                continue;
+            }
+
+            $cibles = $this->ciblesDesMonstres($quete);
+
+            if ($cibles->isEmpty()) {
+                break;
+            }
+
+            $nom = $instance->nomAffiche();
+            $action = $this->jouerMonstre($groupe, $quete, $instance->load('monstre'), $cibles);
+            app(TamponAnnonces::class)->annoncer($groupe, $action, ['type' => 'monstre', 'id' => $instance->id, 'nom' => $nom]);
+            $joueurs[] = $nom;
+        }
+
+        return $joueurs;
     }
 
     /**
@@ -11912,7 +12027,7 @@ final class ResolveurTour
         $coffrePiege = app(\App\Partie\Classique\CoffresPieges::class)->declencher($groupe, $quete, $personnage, $etat, (int) $salle);
 
         if ($salleConsigne !== null && $confiscation->enAttente($quete, (int) $personnage->id)
-            && data_get($quete->carte?->grille, "salles.{$salle}.id") === $salleConsigne) {
+            && \App\Partie\Salles::designe((array) data_get($quete->carte?->grille, "salles.{$salle}", []), (string) $salleConsigne)) {
             $payload = $entete + ['issue' => 'consigne', 'consigne' => $confiscation->rendre($quete, $personnage)];
         } elseif (app(NotesDeQuete::class)->attend($quete, MotsClesQuete::FOUILLE_TRESOR, $cibleNote, $personnage)
             // COFFRES RENFORCÉS (mode classique, lot E2 — Morcar p. 4) : loin du coffre, la carte du paquet ; la note attend.
@@ -12011,6 +12126,14 @@ final class ResolveurTour
         if ($coffrePiege !== null) {
             $payload['pieges_declenches'] = [...(array) ($payload['pieges_declenches'] ?? []), $coffrePiege];
         }
+
+        // TABLE DU SORCIER (mode classique, lot E4 — Dread Moon p. 3) : un soin EN PLUS de la fouille, jamais à sa place (une note
+        // de fouille la remplacerait). Annoncé au fil par la note `table_du_sorcier` (`TableDuSorcier::fouille()`).
+        app(\App\Partie\Classique\TableDuSorcier::class)->fouille($quete, $personnage, (int) $salle);
+
+        // REPAIRE DES VOLEURS (mode classique, lot E4 — Frozen Horror q. 10 K) : le butin volé entreposé là revient au
+        // fouilleur, EN PLUS de la fouille. Annoncé comme une note (`RepaireDesVoleurs::fouille()`).
+        app(\App\Partie\Classique\RepaireDesVoleurs::class)->fouille($quete, $personnage, (int) $salle);
 
         Journal::ajouter($groupe, 'action', $payload, $acteur);
 
@@ -14122,7 +14245,7 @@ final class ResolveurTour
      * @param  Grille  $reelle  la grille NORMALE (ce qui est réellement occupé)
      * @return array{chemin: list<array{x: int, y: int}>, arrivee: array{x: int, y: int}|null}  le parcours réel, et sa fin
      */
-    private function trajetDeLaMarche(Quete $quete, InstanceMonstre $instance, Grille $grille, Grille $reelle, array $chemin): array
+    private function trajetDeLaMarche(Quete $quete, InstanceMonstre $instance, Grille $grille, Grille $reelle, array $chemin, bool $enMarche = false): array
     {
         $aucun = ['chemin' => [], 'arrivee' => null];
 
@@ -14138,7 +14261,7 @@ final class ResolveurTour
         // Moon p. 6, répété p. 36) — `docs/plan-correctifs-2026-10-04.md` C1.
         if (! $this->dread->aCapacite($instance, 'ethere')) {
             $departMonstre = ['x' => (int) $instance->position_x, 'y' => (int) $instance->position_y];
-            $tronque = $this->tronquerSurChausseTrappes($quete, [$departMonstre, ...$chemin]);
+            $tronque = $this->tronquerSurChausseTrappes($quete, [$departMonstre, ...$chemin], null, $instance, $enMarche);
             $chemin = array_slice($tronque, 1);
         }
 
@@ -16174,7 +16297,7 @@ final class ResolveurTour
         $departMonstre = ['x' => (int) $instance->position_x, 'y' => (int) $instance->position_y];
         $trajet = $chemin === []
             ? ['chemin' => [], 'arrivee' => null]
-            : $this->trajetDeLaMarche($quete, $instance, $grille, $this->grille($quete, exceptInstanceId: $instance->id), $chemin);
+            : $this->trajetDeLaMarche($quete, $instance, $grille, $this->grille($quete, exceptInstanceId: $instance->id), $chemin, enMarche: true);
 
         if ($trajet['arrivee'] !== null) {
             $instance->update(['position_x' => $trajet['arrivee']['x'], 'position_y' => $trajet['arrivee']['y']]);
@@ -16662,9 +16785,13 @@ final class ResolveurTour
         // publiées avec lui : le fil les dit à la suite du coup (`conditions_posees`).
         // Chaque condition posée par un coup de monstre s'ajoute à cette liste, à
         // l'endroit où elle est posée — sinon le héros subit un état que rien n'annonce.
+        // LA MORSURE DU LOUP-GAROU (F7539 PDF 6, p. 10) : un coup qui PORTE maudit le héros, sans jet (`MaledictionLoupGarou::morsure()`).
+        $maudit = $subis > 0 && app(MaledictionLoupGarou::class)->morsure($instance, $personnage);
+
         $conditionsPosees = array_values(array_filter([
             $venin ? $this->dread->conditionPosee(MoteurDread::CONDITION_ENVENIME) : null,
             $etreinteEtablie ? $this->dread->conditionPosee(MoteurDread::CONDITION_AGRIPPE) : null,
+            $maudit ? $this->dread->conditionPosee(MaledictionLoupGarou::CONDITION) : null,
         ]));
 
         // Tacticien : « peut bouger AVANT *et* APRÈS son action ». Le second
@@ -18035,9 +18162,21 @@ final class ResolveurTour
             'deplacement_restant' => $restantApres, 'a_deplace' => $restantApres <= 0]);
         $this->revelerSalleEn($quete->fresh(), $passage['vers']['x'], $passage['vers']['y'], $personnage);
 
+        // MIROIRS (lot E4) : le franchissement est retenu — la fin « passages » le lit. Un miroir est un passage comme un autre
+        // pour ce compte ; seule la fin qui le désigne en dépend.
+        $quete->noterFranchissement((int) $passage['k'], (int) $personnage->id);
+
         $payload = ['type' => 'passage_d_un_pas', 'personnage_id' => (int) $personnage->id, 'nom' => (string) $personnage->nom,
-            'de' => $passage['de'], 'vers' => $passage['vers'], 'deplacement_restant' => $restantApres];
+            'de' => $passage['de'], 'vers' => $passage['vers'], 'deplacement_restant' => $restantApres,
+            'miroir' => $passage['miroir']];
         Journal::ajouter($groupe, 'action', $payload, $acteur);
+
+        // FIN « PASSAGES » (lot E4, Dread Moon q. 9 C : « When all heroes have passed through the Mirror Gates, the quest ends ») :
+        // le dernier héros debout qui passe clôt la quête sur-le-champ, sans marche vers l'escalier (le livret ne la demande pas).
+        $quete = $quete->fresh();
+        if ($quete->objectif() === \App\Models\Quete::OBJECTIF_PASSAGES && $quete->objectifAccompli()) {
+            $payload['quete'] = $this->terminerQuete($groupe, $quete);
+        }
 
         return $payload;
     }

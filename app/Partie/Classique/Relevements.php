@@ -44,11 +44,11 @@ final class Relevements
         }
         $grille = (array) $quete->carte?->grille;
         $index = Salles::indexDe((array) ($grille['salles'] ?? []), (int) $x, (int) $y);
-        $salle = $index === null ? null : data_get($grille, "salles.{$index}.id");
+        $salle = $index === null ? [] : (array) data_get($grille, "salles.{$index}", []);
         $slug = CatalogueConstructeur::slug((string) $mort->monstre->nom_base);
 
         foreach ($regles as $regle) {
-            if (($regle['salle'] ?? null) !== $salle || ($regle['de'] ?? null) !== $slug
+            if ($salle === [] || ! Salles::designe($salle, (string) ($regle['salle'] ?? '')) || ($regle['de'] ?? null) !== $slug
                 || (isset($regle['sauf_drapeau']) && $quete->aDrapeau((string) $regle['sauf_drapeau']))) {
                 continue;
             }

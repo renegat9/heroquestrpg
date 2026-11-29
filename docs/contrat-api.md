@@ -7506,6 +7506,342 @@ ces objets ne s'activent pas de toute la quête (`MoteurCharges::utilisable()`, 
   moteur de l'Oracle du RPG, tel quel (`MoteurOracle` : colonnes du héros, révélation d'une salle ou relance, marque de Zargon,
   levée à 800 po au marché).
 
+### Trois pièges de livret — Sommeil, porte, chausse-trappes cachées (lot E4, 2026-11-28)
+
+Aucune forme de document nouvelle pour les coffres et les poses : `quete.coffres_pieges[]` et `quete.pieges[]` gardent leur
+forme, `quete.notes[]` garde la sienne. Trois slugs de plus au catalogue `pieges` (publiés par `GET /constructeur/catalogues`,
+réservés au classique : `MoteurPieges::RESERVES_AU_CLASSIQUE`), un effet de note de plus (`jouer_tour`). Tout se lit dans
+les vocabulaires fermés : `MotsClesPiege` (les clés d'effet des pièges), `MotsClesQuete::EFFETS` (les effets de note).
+
+- **Piège de Sommeil** (`piege-de-sommeil`, `coffre: true`, `boite: spirit_queen`, `declencheur: ouverture_tresor`,
+  `sort_dread: Sommeil`, `sort_cibles: 2`, `desarmable: oui`). Source : *Spirit Queen's Torment* p. 7, quête 4, note D —
+  « This chest has a magical trap on it. If a hero searches for treasure in this room before the trap is disarmed, a Sleep
+  spell is cast on up to two of the heroes in this room. Both secret doors then open. ». Posé par `coffres_pieges[]` seul
+  (`{salle, piege: "piege-de-sommeil"}`, sans `degats`).
+  - Déclenchement : la fouille du trésor de la salle, piège non désamorcé — le tour du fouilleur s'arrête, comme pour tout
+    piège de coffre (E1). Désarmement et détection : ceux du piège de coffre (`CoffresPieges`).
+  - `sort_cibles: 2` = « up to two of the heroes » : **le livret ne dit pas qui les choisit**. Décision écrite : le moteur
+    prend les héros DEBOUT DANS LA SALLE, non tombés et pas déjà endormis, les plus faibles en Esprit d'abord (`attribut_mind`
+    croissant, puis id) — la même préférence que `MoteurDread::cibleControle()` pour un sort de contrôle du MJ.
+  - Le sort est le Sommeil du catalogue (`SortDreadSeeder`, type `controle`, condition `Endormi`, rupture au tour) : il
+    passe par `MoteurDread::lancerSortDePiege()`, qui accepte désormais un sort de CONTRÔLE (un sort de dégâts reste le seul
+    cas de la version précédente). Chaque victime reçoit sa ligne `resultats[]` (`cible`, `effet_applique`, `condition`,
+    `rupture_immediate`, `contresort`) dans un seul payload `sort_dread`, porté par `piege_declenche`.
+  - **Les portes secrètes ne sont PAS dans le piège** : elles s'ouvrent par la note du livret, `piege_declenche` sur
+    `cible: {salle: id}` → `reveler_porte` puis `ouvrir_porte`. Le piège ne sait pas quelles portes sont à lui.
+- **Piège de porte** (`piege-de-porte`, `porte: true` au catalogue publié, `boite: spirit_queen`, `declencheur: ouverture_porte`,
+  `detectable: true`, `desarmable: oui`, `usage: unique`). Source : *Spirit Queen's Torment* p. 8, quête 5, note B — « Both doors are trapped. If
+  either door is opened without disarming the trap, both doors open and the undead take a turn before the heroes! ».
+  - **Pose** : `quete.pieges[{slug: "piege-de-porte", x, y}]` avec (x, y) l'UNE des deux cases de part et d'autre de
+    `quete.portes[i]`, quel que soit son côté (n, e, s, o : `CarteConstruite::porteMoteur()` les ramène à une arête). Un piège de porte posé
+    ailleurs est refusé (`valeur_invalide`, « un piège de porte se pose sur une case d'une porte »). Le livret ne dit pas de
+    quel côté : le choix est à l'auteur. La pose est marquée `par_note: true` : aucune case foulée ne le déclenche.
+  - **Déclenchement** : un héros qui OUVRE la porte à la main (`ResolveurTour::resoudreOuvrirPorte()`) déclenche chaque piège
+    de porte armé (`cache` ou `detecte`) de cette porte — `MoteurPieges::declencherParNote()` → l'arme `declencheur:
+    ouverture_porte` (`declencherSurCase()`) : aucun dégât, le piège est dépensé (`declenche`), `piege_declenche` avec
+    `contexte: "porte"` est journalisé, et le signal `piege_declenche` part sur la case du piège. La porte forcée (`forcer`)
+    ne le déclenche pas : le livret parle d'une porte OUVERTE sans désarmer, et la force est un autre geste (écrit).
+  - **Désarmé** (détecté par la fouille, puis désamorcé comme tout piège de sol) : la porte s'ouvre sans rien.
+  - **Ce qui se passe** est dans les NOTES de la quête, pas dans le piège : `piege_declenche` sur `cible: {case: {x, y}}` →
+    `ouvrir_porte` (l'autre porte) puis `jouer_tour` (les morts-vivants). Le piège ne sait pas quelle est l'autre porte.
+- **Chausse-trappes cachées** (`chausse-trappes-cachees`, `chausse_trappes: true`, `detectable: false`, `desarmable: non`,
+  `usage: persistant`). Source : *Rise of the Dread Moon* p. 3 (« Caltrops ») — « Do not place a hidden caltrops tile on the
+  board unless a hero moves onto the caltrops square and triggers it. A monster never triggers a hidden caltrops tile » ;
+  le jet : « the target rolls one combat die. If a white shield is rolled, they may continue their movement… On any other
+  roll result, they must end their movement » ; p. 4 : l'Éthéré est insensible à tous les pièges, chausse-trappes comprises.
+  - **Pose** : `quete.pieges[{slug: "chausse-trappes-cachees", x, y}]` sur une case quelconque. `CarteConstruite` ne la met PAS
+    dans `grille.pieges` : elle entre dans la couche `grille.chausse_trappes` avec **`cachee: true`**. Jamais trouvée
+    (`detectable: false`), jamais publiée, jamais retirée : elle reste cachée, et un héros qui marche dessus la déclenche à
+    chaque pas (le livret ne la retire pas non plus).
+  - **Un seul point de passage** : `ResolveurTour::tronquerSurChausseTrappes()`, le même que pour les chausse-trappes posées
+    par un héros (objet « Chausse-trappes »). Une case cachée ne s'arrête QUE les héros (un monstre, `$monstre` non nul, la
+    saute). Le pas s'arrête sur un jet qui n'est pas un bouclier blanc, SANS dégât et SANS fin de tour (`fin_de_tour` absent).
+  - **Première case** : le trajet d'un héros ne contient pas sa case de départ ; sa case 0 est donc la PREMIÈRE case franchie,
+    et elle est testée. Le mode classique le fait (E4) ; le RPG garde l'ancienne garde qui sautait cette case — défaut connu,
+    branche isolée, à décider séparément.
+  - **Annonce** (une action qui arrête un héros se dit) : `piege_declenche` avec `contexte: "pas"`, `piege.nom`
+    (« Chausse-trappes » ou « Chausse-trappes cachées »), `case`, `personnage` ou `monstre`, `faces` (la face du dé de combat),
+    `arret` (vrai : le pas s'arrête ; faux : un bouclier blanc laisse passer). Publiée à la MARCHE réelle seulement, jamais à
+    un aperçu (`trajetDeLaMarche(..., enMarche: true)`). Aussi pour une chausse-trappe posée par un héros, puisque c'est le
+    même point de passage. Seule la classe classique l'annonce : le RPG n'a pas de ligne de plus (branche isolée).
+  - **Éthéré** : déjà exempté de toute chausse-trappe à la marche d'un monstre (`trajetDeLaMarche()`) — relevé et testé ici.
+- **Effet de note `jouer_tour`** (`{effet: "jouer_tour", monstres: [rangs]}`, paramètre `monstres` = des rangs de
+  `quete.monstres`, comme `eveiller`). Source : *Spirit Queen's Torment* p. 8, quête 5, note B : « the undead take a turn
+  before the heroes ». Lecteur : `NotesDeQuete::effetJouerTour()` → `ResolveurTour::jouerTourDesFigures()`, qui fait jouer
+  `jouerMonstre()` à chaque figure désignée qui est ACTIVE, RÉVÉLÉE, non contrôlée — le patron de l'embuscade
+  (`declencherEmbuscade()`), sans la révélation. Les figures ne sont donc jouées que si la note a déjà révélé leur salle
+  (`ouvrir_porte` la révèle). Validation : `monstres` non vide, chaque rang posé (`valeur_invalide` sinon). Publié par
+  `GET /constructeur/catalogues` (`vocabulaires.effets_de_note`) comme tous les effets de note.
+- **Tests** : `tests/Feature/Classique/PiegesLivretE4Test.php` (catalogue, validation, parties jouées : coffre, porte,
+  chausse-trappes ; isolement RPG et donjon généré). L'ancien test « écartés E3 » ne pince plus que Bureau, Chaise, Lutrin.
+
+### Glisser un meuble et la salle fusionnée — `glisser_meuble`, `regles.salles_fusionnees` (lot E4, 2026-11-28)
+
+Deux mécaniques du lot « suite » de E3 (la liste de E3 ci-dessous les nomme). Aucune forme de payload ne change, hors une
+ligne de fil : un glissement est une annonce `note_de_quete` comme les autres (`effets[].effet: glisser_meuble`). Tout est
+réservé au mode classique (une quête construite) : `NotesDeQuete::signaler()` ne joue rien hors d'elle.
+
+**1. Un meuble qui glisse — effet de note `glisser_meuble {mobilier: index, direction: n|e|s|o}`** (`MotsClesQuete::GLISSER_MEUBLE`,
+lecteur `NotesDeQuete::effetGlisserMeuble()`, point d'écriture UNIQUE `MoteurMobilier::glisser()`, test de registre
+`MotsClesQueteTest`) :
+- sources : *Crypt of Perpetual Darkness* G1798 q. 5 D (p. 15 : « slide the desk up in the direction of the arrow one square and
+  reveal the secret door behind it »), q. 8 F (p. 21 : « slide the chair down to reveal the secret passage »), q. 9 C (p. 23 :
+  « slide the throne one space to reveal the passage behind it ») ; la révélation est `reveler_porte` DANS LA MÊME NOTE, joué
+  APRÈS le glissement. Le déclencheur est `fouille_zone` (« fouiller les portes secrètes de la salle ») ;
+- DÉCISIONS ÉCRITES : (a) UNE case, toujours (les trois sources disent « one square » ou « one space » ; la chaise ne dit rien
+  de plus, et on ne rend pas un nombre que le livret ne donne pas) ; (b) le sens est celui de la FLÈCHE de la carte, lu sur la
+  carte imprimée (q. 5 : ouest ; q. 9 : est ; q. 8 : « down », sud) ; (c) la case d'arrivée doit être LIBRE — sol de la même
+  salle (ou du même couloir), sans figure, sans autre meuble, sans piège, sans terrain, sans terrain qui interdit l'arrêt, hors
+  des escaliers et des portes d'accès (entrée, sortie, passage : le chemin des héros reste libre) —,
+  les cases de la pièce elle-même ne comptent pas contre elle ; (d) une case occupée ne force rien : la note NE SE CONSOMME
+  PAS, elle reste armée pour la prochaine fouille, et le fil dit « ne bouge pas : sa case d'arrivée n'est pas libre »
+  (`raisonGlissade()`, lue AVANT toute consommation) ; et la fouille est tenue pour « répondue » par la note (`attend()`), pour
+  que la porte ne se révèle pas en contournant le meuble ; (e) un meuble DÉTRUIT ou retiré ne bloque rien : la glissade n'a
+  plus rien à déplacer et la révélation se joue ;
+- VALIDATION (`ValidationCampagne::glissade()`) : `mobilier` est un index de `quete.mobilier` (`cible_inconnue`) ; `direction`
+  est dans `COTES` (`valeur_invalide`) ; l'emprise déplacée d'une case reste dans la salle du meuble (`mobilier_hors_salle`) et
+  dans le plateau (`hors_plateau`) ; `glisser_meuble` n'est admis qu'au PREMIER niveau de `alors` (une note imbriquée dans
+  `jet`, `offre` ou `sinon` est refusée : la garde de `glissadeBloquee()` ne la lit pas) ;
+- LE MEUBLE POSÉ : la pièce garde sa salle (`salle`, l'index) — une glissade ne change jamais de salle. `FabriqueGrille::pour()`
+  relit `carte.grille.mobilier` à chaque requête : la carte de la table et la manette montrent la nouvelle place par
+  `EtatGroupe::mobilier()` (même brouillard que la pose) ;
+- le fil : `LignesEffetsAutomatiques` rend « Nom glisse d'une case vers le sud » ou « ne bouge pas ».
+
+**Aucun meuble neuf** (vérifié à l'image, 2026-11-28) : le « desk » de la quête 5 (G1798 p. 15, salle D) est l'ÉTABLI
+D'ALCHIMISTE (`etabli-dalchimiste`) — même dessin que la légende du livret de base (F2847 p. 33), tourné d'un demi-tour —, et
+la « chair » de la quête 8 (p. 21, salle F) est le TRÔNE 1×1 (`trone`), posé à côté d'un établi. Le texte d'une note nomme une
+pièce autrement que la légende : c'est la légende qui dit quel meuble poser.
+
+**Écartés, nommés** (le retrait est un choix écrit) : *First Light* q. 7 (« move the chair to an unoccupied square in the
+room », livret de quêtes p. 25) — le livret ne dit pas où, et ne révèle rien : la case serait un choix de l'auteur, pas une
+règle ; *Wizards of Morcar* q. 10 D (« slide the tomb upwards », p. 33) — la révélation est une SORTIE (l'escalier de Ragnar),
+sans distance écrite, pas une porte ni un passage ; à reprendre avec `sortie.cachee_jusqua`. Trouvé en plus, même effet : le livret de base F2847 q. 5 E (« the throne slides sideways, revealing a secret door »,
+déclenché par la fouille du trésor qui donne la clé de Melar). Le mécanisme le permet. Le sens se lit sur la carte imprimée
+(page 13) : le trône de la salle E est collé à l'icône de passage secret, à l'EST ; il se dégage donc vers l'OUEST — lecture
+de la carte, à confirmer par l'orchestrateur avant toute saisie. Le livret de production `le-labyrinthe-de-melar`
+(René) garde son trône FIXE : le modifier est une décision de l'orchestrateur, sur feu vert.
+
+**2. La salle fusionnée — `regles.salles_fusionnees: [[a, b], …]`** (`CLES_REGLES`, `ValidationCampagne::sallesFusionnees()`,
+`CarteConstruite::produire()`, `Salles::fusionner()`) :
+- source : *The Frozen Horror* F5815 q. 10 K (p. 17) : « The Ice Gremlin treasure room tile is placed over the two small rooms to
+  make one larger room. » ;
+- forme : chaque paire est DEUX salles DISTINCTES du plateau, OUVERTES, qui se TOUCHENT par un bord (`Salles::touchent()`, un coin
+  ne suffit pas), et qu'aucune autre paire ne réclame. Une salle spéciale ne fusionne pas. Refus : `salle_inconnue`
+  (inconnue ou spéciale), `valeur_invalide` (salle fermée, paire non distincte, salle déjà fusionnée, pas de mur commun),
+  `type_invalide` (la liste de paires) ;
+- LE PRODUIT : la première salle (`a`) porte le nom et la géométrie ; la seconde est ABSORBÉE — une salle de plusieurs rectangles
+  (`parties`, comme la salle en L), `fusionnees: [b]` dans la carte. Entre deux rectangles d'une même salle il n'y a AUCUN mur :
+  le mur commun disparaît de `murs`. La révélation, la fouille, la ligne de vue, le brouillard et les menus suivent l'index
+  de la salle, donc « même salle » partout ;
+- LES NOMS : une règle ou une note qui désigne la seconde (`b`) désigne la même salle : tout lecteur d'un identifiant de salle
+  passe par `Salles::designe()` / `Salles::nomsDe()` (notes, `brouillard_vivant`, `crevasse`, `marche_en_quete`, `coffres_pieges`,
+  `richesses_des_coffres`, `relevements`, `salle_en_contrebas`, la salle de la consigne de confiscation) ;
+- UNE PORTE ENTRE DEUX SALLES FUSIONNÉES est refusée (`porte_sans_bord`) : il n'y a plus de mur. `ValidationCampagne::salleEn()`
+  rend la salle qui porte, pour toute la validation ;
+- `ZoneFouille` et `DemarreurQuete::caseLibreDansSalle()` lisent les `parties` (`Salles::cases()`), ce qu'ils ne faisaient pas.
+- ÉCARTÉ, nommé : *Frozen Horror* q. 10 K, seconde phrase : « If the crystal key was stolen from the heroes by Ice Gremlins, the
+  key will be here » — le vol de la clé (F5815 p. 19, « Monster Chart ») est joué par `MoteurDread::voler()` : la clé volée est
+  PERDUE pour de bon si le Gremlin s'échappe, et rien ne la pose dans la salle. Le moteur ne sait pas faire réapparaître un
+  objet de quête à une case : le retour de la clé est un chantier séparé. ⚠ Risque ouvert : `voler()` ne protège pas un objet de
+  quête (`objet_de_quete`) ; une clé peut donc être perdue en mode classique dès qu'un Gremlin a `vol_objet`. À trancher (René).
+
+### Les miroirs, le Charme lunaire, le lunarium, la table du sorcier, le départ dans une salle, la fin « passages » (lot E4, 2026-11-28)
+
+Sources : *Rise of the Dread Moon* (F6646) p. 3 (règles : miroirs, Charme lunaire, table du sorcier), q. 6 D, q. 7 C et G, q. 9 C,
+q. 10 ; *Mage of the Mirror* (F7539) p. 4 (« Lunarium Flask »), q. 9 B. Tout est réservé au classique (`Quete::estConstruite()`).
+
+- **Le miroir** — `regles.passages[]`, trois clés facultatives sur le passage d'un pas (E2) :
+  - `miroir: true` : les deux bouts se dessinent. Publié `carte.miroirs: [{x, y, sens_unique, exige}]`, hors brouillard ; `exige`
+    est le nom de l'objet à porter, ou `null`. Le menu dit « Traverser le miroir (x, y) » ; le journal, « traverse le miroir ».
+  - `si_porte: slug` : seul le héros qui PORTE cet objet a l'option (`PorteurObjet::porte()`). Sans `si_porte`, tout héros passe.
+  - `sens_unique: true` : on ne passe que de `a` vers `b` (MM q. 9 B : « Heroes cannot return to room B via the mirror »).
+  - `si_drapeau` (inchangé) est l'activation (MM q. 9 B, « the mirror turns black ») : une note `entree` sur les cases voisines
+    du miroir (`cases`), avec `si_porte: lunarium`, pose le drapeau ; le passage `si_drapeau` sans `si_porte` est alors ouvert à tous.
+  - Décisions écrites : un miroir coûte UN pas, comme le passage secret (DM q. 7 G : « That hero can continue to move if they have
+    movement left ») ; le lunarium n'est PAS consommé (le livret dit « coat themselves », il ne dit pas qu'il se perd).
+  - ÉCARTÉ, nommé : les monstres qui traversent le miroir après coup (DM q. 7 G, « the Specters become able to move freely »).
+    Aucune couture de déplacement de figure sur un passage : `Portails::voyageDuMonstre()` ne lit que les portails. À faire quand un
+    livret le demandera. Écartés aussi : Mage of the Mirror q. 9 → 10 (le miroir qui mène à une AUTRE quête) — pas de passage inter-quête.
+- **Le porteur** — `PorteurObjet::porte($heros, $slug)` (sac ou main) est le point de passage unique :
+  - `quand.sauf_porte: slug` (négation de `si_porte`, DM q. 7 C) : la note ne joue que si le héros qui déclenche NE porte PAS
+    l'objet. Sans héros qui déclenche, ni `si_porte` ni `sauf_porte` ne tiennent. Le même objet en `si_porte` et `sauf_porte` : refus
+    `valeur_invalide` (la note ne jouerait jamais).
+  - `gestes[].si_porte: slug` : le geste n'est offert qu'à un héros qui porte l'objet (`GestesDeQuete::disponibles()`).
+  - `coffres_pieges[].sauf_porte: slug` (DM q. 7 C : « If a hero opens it without wearing a Lunar Charm, they lose 2 Body Points ») :
+    le coffre ne frappe pas qui porte l'objet ; il est alors désamorcé pour tout le monde (`CoffresPieges::declencher()`). Décision :
+    la condition vit sur le PIÈGE, et non sur une note de fouille, parce qu'une note de fouille REMPLACE la carte de trésor
+    (`NotesDeQuete::attend()`), et le coffre doit rendre son contenu.
+  - `coffres_pieges[].introuvable: true` : aucune fouille des pièges ne le trouve (`decouvrir()`) ; `indesarmable: true` : une fois
+    trouvé, il ne s'offre jamais au désamorçage (`aDesamorcer()`). DM q. 7 C : « This trap cannot be detected or disarmed ».
+- **La chute sans frappe** — effet `tomber {monstres: [index]}` (`NotesDeQuete::effetTomber()`) : les figures posées désignées tombent,
+  vaincues (PV 0, retirées), sans héros pour les frapper : ni prime, ni relèvement, ni attaque. Chaque chute est SIGNALÉE (`MORT`) :
+  les notes `mort`, `morts` et `salle_videe` la comptent. Ce n'est pas `retirer` (une figure qui fuit ne tombe pas).
+  DM q. 6 D (« The mummy will crumble to dust if a hero enters the room with a Lunar Charm ») : une note `entree`, `si_porte:
+  charme-lunaire`, effet `tomber`.
+- **Le lunarium** — objet `lunarium` (« Lunarium », `ObjetSeeder`) : `tresor`, `unique`, `prix_base` 0 (⚠ non trouvé : aucun prix
+  imprimé), `hors_marche`, sans `objet_de_quete`. Sources : DM p. 16 (q. 9 C : « a Lunar Charm can be transformed into lunarium at an
+  Alchemist's Bench ») ; MM p. 4 (« Lunarium Flask », la même substance, « the only means of opening a mirror entry »).
+  - La transformation : un geste `gestes[]` au contact de l'établi (`pres_du_meuble`), avec `si_porte: charme-lunaire`, et l'effet
+    `remplacer_objet {slug: charme-lunaire, par: lunarium, du_heros: true}`.
+  - `remplacer_objet.du_heros` (facultatif, booléen) : seul le héros qui déclenche, et UNE pièce de son inventaire (« transform one
+    Lunar Charm »). Sans la clé, comportement E2 inchangé : chaque porteur de la quête est changé.
+- **La fin « passages »** — `fin: {type: "passages", passage: k, libelle}` (`Quete::OBJECTIF_PASSAGES`) : accomplie quand CHAQUE héros
+  DEBOUT a franchi le passage `k` (`quetes.drapeaux._franchissements[k]`) ; au moins un franchissement est exigé, un héros tombé ne
+  compte pas. La quête se termine AU franchissement du dernier héros debout (`ResolveurTour::resoudrePassageDUnPas()` →
+  `terminerQuete()`), sans marche vers l'escalier (DM q. 9 C : « When all heroes have passed through the Mirror Gates, the quest
+  ends »). `passage` désigne un index de `regles.passages` (refus `cible_inconnue`).
+- **Le départ dans une salle** — `depart: {type: "salle", x, y}` (`ValidationCampagne::ACCES_SALLE`, `CarteConstruite::acces()`) : une
+  case de l'intérieur d'une salle OUVERTE. Les héros se posent dans la salle (la case d'abord, puis les cases libres : `spawnsHeros()`) ;
+  ni escalier, ni porte, aucune marche dessinée ; la case est occupée comme une entrée (ni meuble ni monstre). Refus : hors salle
+  ouverte (`depart_invalide`) ; une fin `sortir` ou `ramener` sans `sortie` écrite (`valeur_invalide`) ; une `sortie` ne peut pas être
+  `salle`. DM q. 10 : « The heroes begin the quest in the room with the Mirror Gates. »
+- **La table du sorcier** — `regles.tables_du_sorcier: true` (`Classique\TableDuSorcier`). DM p. 3 : « If a hero is playing as the Elf
+  or has a Lunar Charm, they can restore 1 lost Body Point and 1 lost Mind Point if they search a room that contains a sorcerer's table
+  for treasure (in addition to any other effects of searching). »
+  - Qui : le héros qui fouille le trésor, s'il est elfe (`classe: elfe`) OU s'il porte le Charme lunaire.
+  - Combien : 1 point de Corps et 1 point d'Esprit, jamais au-delà du maximum (le calcul de `soigner`).
+  - Quand : à chaque fouille du trésor d'une salle qui contient une « Table du sorcier » (meuble de la quête) par un héros qualifié ;
+    la fouille elle-même reste une fois par héros et par salle.
+  - En plus : le soin vient APRÈS la carte, la note ou le coffre, jamais à leur place (une note de fouille les remplacerait). Annoncé
+    comme une note, repère `table_du_sorcier`, déclencheur `fouille_tresor` (`NotesDeQuete::jouerEffets()`).
+  - Le meuble reste ce qu'il est pour le RPG (`fouillable: false`, aucun effet) : la règle est un réglage de quête, rien d'autre.
+- **Vocabulaire** : `MotsClesQuete::TOMBER` (effet, lecteur `effetTomber`) ; `remplacer_objet.du_heros` (facultatif) ; le déclencheur
+  `entree` accepte `cases` (une liste de cases, comme `heros_au_tour_du_mj`). Aucun déclencheur nouveau.
+- **Catalogue publié** (`GET /constructeur/catalogues`) : `vocabulaires.types_depart` (nouveau), `vocabulaires.types_fin` (+
+  `passages`), `objets` (+ `lunarium`). Aucune autre forme de payload.
+- **Payload de jeu** : `GET /etat` publie `carte.miroirs` (hors brouillard, seulement s'il y en a) ; `passage_d_un_pas` porte
+  `miroir: bool` ; la note `table_du_sorcier` passe par le fil `note_de_quete`.
+- **Isolement** : chaque clé est lue sous `Quete::estConstruite()` ; une quête RPG ou d'arène n'a pas de document construit. Le
+  lunarium est `hors_marche` et `unique` : il n'entre dans aucune table de butin. Preuves : `ExtensionsLotE4Test` (en jeu, refus
+  nommés), `IsolementLotE4Test`, `ConstructeurCouvreLaValidationTest`.
+
+### Le repaire des voleurs (lot E4, 2026-11-28)
+
+*The Frozen Horror* (F5815) p. 4, tuile « Ice Gremlin Treasure Room » : « Ice Gremlins steal anything they can get their cold
+hands on. Their booty is all stored in this room » ; q. 10 K (p. 17) : « If the crystal key was stolen from the heroes by Ice
+Gremlins, the key will be here and can be reclaimed by the heroes. » **`regles.repaire_des_voleurs: {salle: "<id>", objets?: [slug]}`**
+(`Classique\RepaireDesVoleurs`) — `objets` absent : TOUT le butin y revient (« Their booty is all stored in this room ») ; présent :
+seuls ces objets (René, 2026-11-29 : « un endroit de retour en cas de disparition d'un objet spécifique »), les autres sont perdus :
+- un objet volé (`vol_objet`) dont le voleur sort de la vue n'est plus perdu : il est ENTREPOSÉ (`quetes.drapeaux._repaire_des_voleurs`,
+  la ligne telle qu'elle a été volée, charges et améliorations comprises). L'annonce `objet_perdu` porte alors `repaire: <id>` et le
+  fil dit « s'échappe avec … : il l'emporte dans son repaire » ;
+- le héros qui fouille le TRÉSOR de cette salle reprend TOUT le butin entreposé, en plus de sa fouille (décision écrite : le
+  fouilleur, comme le trésor d'une fouille ; les héros se le donnent ensuite) — annoncé comme une note, repère `repaire_des_voleurs` ;
+- un voleur tué avant de sortir de vue rend l'objet à son propriétaire, comme avant ;
+- VALIDATION : un objet `{salle, objets?}` (`type_invalide`) ; `salle`, une salle ouverte de la quête (`salle_inconnue`), pas une salle
+  `sans_fouille` (`valeur_invalide`) ; `objets`, une liste non vide (`type_invalide`) de slugs d'objets (`catalogue_inconnu`). Sans la règle (et en RPG), rien ne change : l'objet est perdu.
+
+### Le Gardien du réservoir, Vander, la morsure du loup-garou (lot E4, 2026-11-28)
+
+Trois règles des livrets, toutes réservées au classique (`cout: 0`, `Monstre::RESERVES_AU_CLASSIQUE`, `Mercenaire::RESERVES_AU_CLASSIQUE`) :
+rien ne change ni pour le RPG ni pour l'arène.
+
+- **Le Gardien du réservoir** (`monstres`, *Jungles of Delthrak* F9907 PDF 17, p. 33, quête 11, note E) : Move 6 · Attack 5 dés ·
+  Defend 4 dés · Body 3 · Mind 0 ; jeton « blightweaver » (« Use Blightweaver miniatures to represent them »). Passif
+  `attaque_du_groupe` : une attaque contre une figure de sa salle éveille toute la salle (`MoteurDormants::attaqueSubie()`). Le
+  réveil à l'ENTRÉE d'un héros est une note `entree` sur la salle qui pose `eveiller` ; `eveiller` éveille désormais toute figure
+  DÉSIGNÉE encore endormie, quel que soit son déclencheur (`MoteurDormants::eveillerDesignees()`, Bataille garde son filtre). Les
+  gardiens portent `inactif: true` dans le document : la validation de `eveiller` l'exige.
+- **La source à boire** (même note E) : `quete.gestes[]` reçoit deux clés. `pres_de_la_mare: true` — au contact d'un terrain `mare`
+  posé dans la quête (le terrain qui soigne à la fouille, `MoteurTerrain::mareAuContact()`, adjacence de `Grille::sontAdjacentes()`).
+  `apres_geste: <index>` — offert seulement à qui a DÉJÀ fait le geste n° index (`GestesDeQuete::disponibles()`, lu dans
+  `quetes.drapeaux._gestes`). Deux effets nouveaux, lus par `NotesDeQuete` : `maximum {cle, body?, mind?}` (le MAXIMUM de Corps ou
+  d'Esprit monte, la valeur courante ne bouge pas ; le gain est noté par héros sous `cle` dans `quetes.drapeaux._maxima`) et
+  `reprendre_maximum {cle}` (le maximum redescend, jamais sous 1, la valeur courante se borne ; la note est effacée).
+  Recette : geste 0 « Boire à la source » (`par_heros`, `pres_de_la_mare`, `si_drapeau` posé par une note `morts` sur les
+  gardiens) : `jet {des: 1, issues: [1–4 → soigner {body: "tout"}] [5 → maximum {cle, mind: 1}] [6 → maximum {cle, body: 1}]}` ;
+  geste 1 « Boire une seconde fois » (`apres_geste: 0`, `pres_de_la_mare`, même `si_drapeau`) : `reprendre_maximum {cle}` puis
+  `degats {body: 3}`. Un geste à chaque tentative, donc sans `par_heros`.
+  ⚠ DÉCISION ÉCRITE, faute de texte : un SOIN n'est pas repris par la seconde gorgée (le livret dit « the effects of any previous
+  sacred blessing are reversed » sans dire comment défaire des points rendus). Seul le maximum l'est.
+- **Vander** (`mercenaires`, *Crypt of Perpetual Darkness* G1798 PDF 5, p. 9, quête 2, note X : « Use the stats shown on the Elf
+  card for Vander ») : la carte de l'Elfe est reproduite dans *First Light* (G0978 PDF 6, p. 6-7, lue à l'image) : Attack 2 dés
+  (l'épée courte de départ), Defend 2 dés, Body 6, Mind 4, « Movement … 2 Red Dice ». Captif FIGURINE (`mode_captif: figurine`,
+  `captif: {mercenaire: "vander", x, y}`), libéré au contact, il joue juste après son libérateur. Mouvement : capacité
+  `deplacement_deux_des_rouges` (`GroupeMercenaire::DEPLACEMENT_DEUX_DES_ROUGES`) — la SOMME de deux dés rouges, tirée une fois par
+  round et gardée dans `deplacement_tire` (`GroupeMercenaire::vitesse()`, point de passage de tous les menus d'allié). Les sorts de
+  l'Elfe ne sont pas les siens : « use the stats » ne donne que le bloc de combat. Le « allié qui marche à deux dés » du lot est donc la
+  carte de l'Elfe (« Movement … 2 Red Dice ») : la phrase n'est pas dans G1798.
+- **La morsure du loup-garou** (`monstres`, *Mage of the Mirror* F7539 PDF 6, règle 15 « Turning Heroes into Werewolves », et PDF 14,
+  quête 7, errant « Werewolf ») : la figure `Loup-garou` prend les valeurs du loup géant (Move 9 · Attack 6 · Defend 3 · Body 5 ·
+  Mind 1, grande figure 1×2 ; jeton « giant-wolf »). Capacité `morsure_loup_garou` (`MotsClesAdversaires::MORSURE_LOUP_GAROU`) : un
+  coup qui PORTE (au moins 1 PV retiré, `$subis > 0`) pose la condition DURABLE « Malédiction du loup-garou » (source
+  `morsure_loup_garou`), sans jet de résistance — le livret n'en écrit aucun. Un héros déjà maudit ne change pas. La condition entre
+  dans `conditions_posees` du coup, annoncée par le fil (« X est Malédiction du loup-garou — … »). Remède déjà au catalogue : Potion
+  d'aconit, Potion de restauration supérieure. Lecteur : `ResolveurTour::resoudreAttaqueMonstre()` → `MaledictionLoupGarou::morsure()`,
+  qui ne lit que dans une quête construite.
+
+**Validation** (`ValidationCampagne`) : `pres_de_la_mare` exige `true` et une mare posée dans la quête (`terrain`, slug `mare`) ;
+`apres_geste` est un index de `quete.gestes`, jamais celui du geste lui-même ; `maximum` exige `cle` et au moins `body` ou `mind`
+(entiers ≥ 1) ; `reprendre_maximum` exige `cle`. **Écran** : deux commandes dans l'éditeur de geste (« au contact de la mare »,
+« après le geste n° k »), recalées au retrait d'un geste. **Guide** : une section « Le Gardien du réservoir, Vander et le loup-garou ».
+
+### Les objets des livrets, le porteur de deux objets, le contact d'une figure, la durée « fin de la quête » (lot E4, 2026-11-28)
+
+Aucune forme de payload ne change ; `GET /constructeur/catalogues` publie huit slugs de plus (tous `hors_marche`, `rarete: unique`,
+`prix_base: 0` — ⚠ non trouvé : aucun prix imprimé). Tout est réservé au mode classique.
+
+- **Objets** (`ObjetSeeder`, bloc « lot E4 ») :
+  - `cotte-de-mailles-elfique` (*Mage of the Mirror* F7539 p. 8, récompense de la quête 1 : « This armor gives the Elf two extra
+    Defend dice. It may be combined with a helmet and shield. ») : `armure`, emplacement `armure`, `des_defense: 2`, `tag_equipement:
+    armure_elfe`, `metallique` (« chain mail », comme la cotte de base), `boite: mage_du_miroir`. DÉCISIONS : elle occupe le CORPS,
+    comme la cotte ordinaire — le texte ne nomme que le casque et le bouclier, qui ont leur propre emplacement, et ne se cumule
+    avec aucune autre armure de corps. Remise par `recompense.objets` (la quête 1 est solo : l'Elfe est le premier de l'ordre).
+  - `tome-du-sorcier` (*Prophecy of Telor* G0052 p. 6, quête 3 note D : « One spellcaster may read it and regain all their spells
+    for this quest ») : `consommable`, `restaure_sorts: true` (= TOUS les sorts épuisés, `MotsClesEquipement::RESTAURE_SORTS`, comme le
+    Parchemin de Sorts), `cible: heros_adjacent`, `tag_equipement: livre_lanceur`, `objet_de_quete`. Lu une fois : consommé. La garde
+    de classe lit le DESTINATAIRE (`MoteurPotions::boire()`), donc un barbare ne le tient pas à la main d'un lanceur.
+  - `huile-dimmunite-a-lacide` (*Crypt of Perpetual Darkness* G1798 p. 13, quête 10 A : « an oil of acid immunity which allows one hero
+    to avoid the effects of acid damage for an entire quest ») : `consommable`, `immunite_degat: acide`, `duree: fin_de_quete`,
+    `condition_appliquee: "Insensible à l'acide"` (`ConditionSeeder`, sans clé `fin`, que rien ne lit), `cible: heros_adjacent`,
+    `objet_de_quete`.
+  - `moitie-de-cle-donyx-1` et `moitie-de-cle-donyx-2` (*Spirit Queen's Torment* G0053 p. 17, quête 6 note A : « the stone rubble
+    reveals half of an onyx key ») : `objet_de_quete`, sans effet propre. Le livret les décrit à l'identique : numérotées ici, sans nom.
+  - `lys-netherbloom` (*Jungles of Delthrak* F9907 p. 39, quête 14 voie B), `anneau-du-serment` (*Wizards of Morcar* G1504 p. 19 :
+    « Find Ragnar. Show him this. ») et `coeur-de-brak-fellorn` (*Wizards of Morcar* G1504 p. 33, quêtes 7-8 note E) : `objet_de_quete`,
+    sans effet propre — c'est leur GESTE qui les fait servir (ci-dessous). `Str::slug()` retire l'apostrophe et déplie « œ ».
+  - Tags : l'Elfe reçoit `armure_elfe` (lui seul) et `livre_lanceur` ; magicien, barde, druide et warlock reçoivent `livre_lanceur`.
+    Avec l'Elfe, ce sont les cinq classes de `MoteurSorts::LANCEURS`. Un tag que seules ces classes portent ne change rien au RPG.
+- **Durée `fin_de_quete`** (`DureeEffet::FIN_DE_QUETE`, neuvième mot-clé ; `docs/regles/vocabulaires-effets.md`). Lecteur :
+  `MoteurSorts::absorbeDegat()` — un buff à `fin_de_quete` NE SE DÉTACHE PAS au premier coup absorbé (la Potion de résistance au feu,
+  elle, se rompt). Expiration : `FinDeQueteConstruite::regler()` à la victoire, avant la récompense ; et `DemarreurQueteConstruite`, au
+  départ de la quête suivante, pour la défaite et la retraite, qui n'ont pas de point de passage classique. Annoncée par
+  `MoteurSorts::retirerBuff()`.
+- **Porteur de deux objets** : `si_porte` accepte une LISTE de slugs, dans `quand` et dans `quete.gestes[]` : le héros doit porter
+  TOUS ces objets. Point de passage : `PorteurObjet::porte()`. Validation : `ValidationCampagne::porteurs()` (liste non vide, chaque
+  slug au catalogue). `passages`, `coffres_pieges` et la Table du sorcier restent à un slug. ⚠ L'écran du constructeur ne sait pas
+  encore écrire la liste (son menu reste à un objet) : elle s'écrit en JSON, ou par l'outil MCP.
+- **Contact d'une figure** : `quete.gestes[].pres_de_la_figure: <rang>` (index dans `quete.monstres`, comme `mort`). Le héros se tient
+  au contact (`InstanceMonstre::touche()`, orthogonal, un mur en arête le coupe) d'une figure ACTIVE de ce rang. Validation :
+  `indexDe('monstres')` → `cible_inconnue`. Écran : un menu « au contact : … » à côté de « au contact du meuble » ; retirer une figure
+  recale les rangs des gestes.
+- **Gestes** (`GestesDeQuete`) :
+  1. *Le lys* (F9907 q. 14) : `salle` = le mausolée, `si_drapeau: scion_abattu` (posé par une note `mort` du Scion), `si_porte:
+     lys-netherbloom`, effet `drapeau`. DÉCISION : le cœur-graine est celui du Scion, déjà tombé — le geste se fait donc dans la salle,
+     et non au contact d'une figure. Fin « drapeau » : l'objectif est accompli, et c'est la SORTIE qui clôt la quête (comme toute fin
+     drapeau du mode classique, `NotesDeQueteTest`) ; la conclusion du livret se lit à ce moment.
+  2. *L'anneau* (G1504 q. 2 D : « Any hero adjacent to Ragnar acquires a special action to show him the Oath ring ») :
+     `pres_de_la_figure: <rang de Ragnar>`, `si_porte: anneau-du-serment`, effet `drapeau: ragnar_retraite`. Au TOUR DU MJ suivant, une
+     note `tour_du_mj` (`si_drapeau: ragnar_retraite`) RETIRE Ragnar et les mercenaires (`retirer`, jamais une mort : Ragnar est
+     `increvable`). ÉCART NOMMÉ : le texte les fait marcher vers la sortie en ouvrant les portes ; le moteur les retire au début du tour
+     du MJ, sans simuler la marche ni les portes. L'anneau ne se consomme pas.
+  3. *Le cœur* (G1504 q. 7 E : « A hero adjacent to the chest can take an action to destroy the heart ») : `pres_du_meuble: <coffre>`,
+     `si_porte: coeur-de-brak-fellorn`, effets `detruire_objet` puis `drapeau: coeur_detruit`. DÉCISION : le texte ne dit pas qui porte
+     le cœur ; le fouilleur le prend, et c'est un héros qui le PORTE, au contact du coffre, qui le détruit (le moteur ne connaît que les
+     objets portés). La figure porte `increvable: {sauf_drapeau: coeur_detruit}` (lot E2) : un coup mortel la laisse à 1 PV jusque-là.
+- **Les moitiés de la clé d'onyx** (G0053 q. 6 A) — FORME CHOISIE, écrite : (1) chaque gargouille vaincue (`mort`) donne sa moitié
+  (`objet`) ; (2) une note `entree` sur la case de la porte de sortie, `si_porte: [moitie-de-cle-donyx-1, moitie-de-cle-donyx-2]`,
+  joue `remplacer_objet` (`du_heros: true`) : la moitié 1 devient la `cle-donyx` entière (lot E3), puis `detruire_objet` la moitié 2 ;
+  (3) la porte de sortie est un verrou `cle` sur `cle-donyx`. Pourquoi : « The two halves fit together and open the locked exit door »
+  — les deux moitiés se réunissent dans le sac d'un même héros, qui se tient à la porte ; l'échange entre héros fait le reste.
+- **Hors de ce lot, nommé** : le sacrifice d'un Tendril par le Scion (« may sacrifice one of its Tendrils ») n'est pas modélisé ; la marche de
+  Ragnar (ci-dessus) non plus ; le point exact où Mentor remet l'Anneau du serment (après l'évasion de la quête 1, selon le texte imprimé)
+  se vérifie sur la page avant une campagne réelle. Les images des huit objets sont à générer (orchestrateur).
+- **Exceptions de registre, nommées** : `CartesSourcesTest` (`$horsPaquets`) += la cotte, le tome et l'huile (pièces de livret sans carte
+  d'armurerie). `MotsClesEquipement::LUES_SUR_UNE_PIECE` += `hors_marche` (lu sur l'objet par `PhaseMarche::estHorsMarche()`).
+- **Preuves** : `tests/Feature/Classique/ObjetsLivretE4Test.php` — chaque geste, la récompense, la potion et l'huile passent par le
+  menu et le choix (`POST /choix`), les notes par la couture réelle (`NotesDeQuete::signaler()`), et l'isolement (étal, coffre RPG).
+
 ### Le catalogue des extensions (lot E3, 2026-11-28)
 
 Aucune forme de payload ne change : `GET /constructeur/catalogues` (et l'outil MCP `catalogues`) publie des slugs de plus.
@@ -7528,9 +7864,9 @@ Tout est réservé au mode classique.
 - **Écartés, écrits** (le retrait est un choix nommé, CLAUDE.md) : les éléments dont le livret ne donne pas la
   source (Skutter Rat, Bruisers, Death's Chosen, Gor-Lethim Kar, Thief, Stranger, serviteurs elfes, Esprit de Forgrin,
   Potion of Warmth, Épée souveraine, Livre doré, nom de la clé de la planque) ; ceux qui demandent une mécanique neuve
-  (lot suivant : glissement de meuble — bureau, chaise, trône —, piège de Sommeil, piège de porte, chausse-trappes qui
-  arrêtent sans dégât, portes-miroirs au Charme lunaire, geste exigeant un objet porté, réveil du Gardien du réservoir
-  à l'entrée d'un héros, allié qui marche à deux dés — Vander —, morsure du loup-garou, salle fusionnée).
+  sont tous LIVRÉS au lot E4 (sections ci-dessus) : glissement de meuble, salle fusionnée, pièges de Sommeil, de porte et
+  chausse-trappes cachées, miroirs au Charme lunaire, geste exigeant un objet porté, réveil du Gardien du réservoir, Vander,
+  morsure du loup-garou, Cotte elfique, Tome, huile d'immunité, moitiés de la clé d'onyx.
 
 ### Pièges de quête — introuvables, indésarmables (lot K5d, 2026-11-16)
 

@@ -83,7 +83,9 @@ it('nomme exactement sept mots-clés, et les distingue d\'un décompte de tours'
     // raisonne sur la quête entière, celui-là sur la LIGNE DE VUE du porteur.
     // Le huitième, `prochain_deplacement` (errata 2021 B4, 2026-10-01) : « the
     // next time they move » ne tombe pas à la fin d'un tour passé sans bouger.
-    expect(DureeEffet::toutes())->toHaveCount(8)
+    // Lot E4 : `fin_de_quete` (l'huile d'immunité à l'acide) s'ajoute aux huit mots-clés.
+    expect(DureeEffet::toutes())->toHaveCount(9)
+        ->and(DureeEffet::estMotCle('fin_de_quete'))->toBeTrue()
         ->and(DureeEffet::estMotCle('prochain_deplacement'))->toBeTrue()
         ->and(DureeEffet::estMotCle('plus_de_monstre_en_vue'))->toBeTrue()
         ->and(DureeEffet::estMotCle('prochaine_defense'))->toBeTrue()

@@ -34,6 +34,10 @@ final class FinDeQueteConstruite
         // participants et la suite.
         $quete = $quete->principale();
 
+        // Ce qui durait « jusqu'à la fin de la quête » (`DureeEffet::FIN_DE_QUETE`, l'huile d'immunité à l'acide) tombe AVANT la
+        // récompense : rien ne déborde sur la quête suivante, et le fil le dit (`MoteurSorts::retirerBuff()`).
+        app(\App\Partie\MoteurSorts::class)->expirerBuffsQuete($quete, \App\Engine\DureeEffet::FIN_DE_QUETE);
+
         // Le document FIGÉ au départ de la quête (`quetes.document_construit`), jamais la campagne : l'auteur peut
         // l'avoir corrigée depuis, et la récompense promise à l'ouverture est celle qui se verse.
         $queteDoc = $quete->documentConstruit();

@@ -111,6 +111,10 @@ return [
         'Ogre commandant' => 'ogre-commander', // Ogre Commander, légende Ogre Horde (F9528 PDF 19) ; jeton OVALE
         'Seigneur ogre' => 'ogre-lord', // Ogre Lord, légende Ogre Horde (F9528 PDF 19) ; jeton OVALE
         'Loup géant' => 'giant-wolf', // Giant Wolf, légende Mage of the Mirror (F7539 PDF 7) ; jeton OVALE
+        // Lot E4 (2026-11-28) : « Use the giant wolf figures for these accursed monsters » (F7539 PDF 6) — le loup-garou prend le jeton du loup géant.
+        'Loup-garou' => 'giant-wolf',
+        // « Use Blightweaver miniatures to represent them » (Reservoir Guardians, F9907 PDF 17, note E) — le jeton du Tisseur putride.
+        'Gardien du réservoir' => 'blightweaver',
         'Serpent géant' => 'serpent', // Serpent, légende Delthrak (F9907 PDF 6) ; jeton OVALE
         'Singe géant' => 'giant-ape', // Giant Ape, légende Delthrak (F9907 PDF 6) ; jeton OVALE
         'Minotaure' => 'minotaur', // Minotaur, planche « Design Your Own » du Wizards of Morcar (G1504 PDF 22) ; jeton OVALE
@@ -136,6 +140,7 @@ return [
         'Ogre commandant',
         'Seigneur ogre',
         'Loup géant',
+        'Loup-garou', // lot E4 : la figure est le loup géant (1×2)
         'Serpent géant',
         'Singe géant',
         'Minotaure',
