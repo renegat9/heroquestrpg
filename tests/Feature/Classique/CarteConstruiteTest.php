@@ -344,22 +344,23 @@ it('l\'aperçu de la première quête de l\'exemple est exactement celui qu\'on 
     $apercu = app(CarteConstruite::class)->apercu($campagne, $campagne['quetes'][0]);
 
     expect($apercu)->toBe(<<<'TXT'
-....................
-....................
-..^+.M........###...
-......+..~....###...
-..<<mmm.......###...
-..<<mmm..?..........
-....................
-...........#........
-....................
-...####.............
-...####.............
-...####.............
-....................
-....................
+,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
+,,^+.M.....,,,###,,,
+,,....+..~.,,,###,,,
+,,<<mmm....,,,###,,,
+,,<<mmm..?.,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,#,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
+,,,####,,,,,,,,,,,,,
+,,,####,,,,,,,,,,,,,
+,,,####,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,
 
 Légende :
+  . sol de salle   , sol de couloir   # roche, mur ou bloc
   + porte normale : case (6, 3), côté e, donne sur (7, 3)
   + porte normale : case (3, 2), côté n, donne sur (3, 1)
   ? porte secrète : case (9, 5), côté s, donne sur (9, 6)
@@ -370,4 +371,46 @@ Légende :
   ^ fosse : case (2, 2)
   ~ glace-glissante : case (9, 3)
 TXT);
+});
+
+// ─── L'aperçu dit juste (lot E4, remarque 8) : le départ, le verrou de la sortie, salle et couloir ─────────────────────
+
+it('un départ en SALLE se dit « salle, case de départ », sa case porte le `<` — jamais « escalier » par défaut', function () {
+    $campagne = DocumentExemple::campagne();
+    $campagne['quetes'][0]['depart'] = ['type' => 'salle', 'x' => 2, 'y' => 4];
+
+    $apercu = app(CarteConstruite::class)->apercu($campagne, $campagne['quetes'][0]);
+    $lignes = explode("\n", $apercu);
+
+    expect($apercu)->toContain('< entrée et sortie : salle, case de départ (2, 4)')
+        ->and($apercu)->not->toContain('escalier, coin (2, 4)')
+        ->and($lignes[4][2])->toBe('<'); // la ligne y = 4, la colonne x = 2
+});
+
+it('une sortie SCELLÉE se dit verrouillée, avec son verrou ; une sortie CACHÉE jusqu\'à un drapeau se dit cachée', function () {
+    $scellee = DocumentExemple::campagne();
+    $scellee['quetes'][0]['sortie'] = ['type' => 'porte', 'x' => 10, 'y' => 5, 'cote' => 's', 'verrou' => ['type' => 'note']];
+    $scellee['quetes'][0]['blocs'][] = ['x' => 10, 'y' => 6];
+
+    expect(app(CarteConstruite::class)->apercu($scellee, $scellee['quetes'][0]))
+        ->toContain('> sortie : porte, intérieur (10, 5), côté s, verrouillée (note)');
+
+    $cachee = DocumentExemple::campagne();
+    $cachee['quetes'][0]['sortie'] = ['type' => 'porte', 'x' => 10, 'y' => 5, 'cote' => 's', 'cachee_jusqua' => 'elixir'];
+    $cachee['quetes'][0]['blocs'][] = ['x' => 10, 'y' => 6];
+    $cachee['quetes'][0]['notes'] = [
+        ['repere' => 'A', 'quand' => ['declencheur' => 'tour_du_mj', 'cible' => ['tour' => 1]], 'alors' => [['effet' => 'drapeau', 'nom' => 'elixir']]],
+    ];
+
+    expect(app(CarteConstruite::class)->apercu($cachee, $cachee['quetes'][0]))
+        ->toContain('> sortie : porte, intérieur (10, 5), côté s, cachée jusqu\'au drapeau « elixir »');
+});
+
+it('la SALLE et le COULOIR ne portent pas le même signe : `.` pour une case de salle ouverte, `,` pour un couloir', function () {
+    $lignes = explode("\n", app(CarteConstruite::class)->apercu(DocumentExemple::campagne(), DocumentExemple::premiereQuete()));
+
+    // Ligne 0 : tout couloir. Ligne 3, colonne 2 : une case de `entree` (x 2–6, y 2–5), donc une salle.
+    expect($lignes[0][0])->toBe(',')
+        ->and($lignes[3][2])->toBe('.')
+        ->and($lignes[3][7])->toBe('.');  // `galerie` (x 7–10)
 });

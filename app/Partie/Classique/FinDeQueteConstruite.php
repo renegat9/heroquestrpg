@@ -81,7 +81,10 @@ final class FinDeQueteConstruite
                 if ($objet === null) {
                     continue;
                 }
-                foreach (($ligne['chacun'] ?? false) === true ? $herosDeLaQuete : $herosDeLaQuete->take(1) as $h) {
+                // Une pièce unique va à CELUI QUI PEUT la porter (lot E4, remarque 9) — jamais au seul premier de l'initiative.
+                $destinataires = ($ligne['chacun'] ?? false) === true ? $herosDeLaQuete->all() : array_filter([$this->porteurDe($herosDeLaQuete, $objet)]);
+
+                foreach ($destinataires as $h) {
                     \App\Partie\RangementObjet::ranger($objet, (int) $h->id, 1);
                     $objetsRemis[] = ['personnage_id' => (int) $h->id, 'nom' => (string) $h->nom, 'objet' => (string) $objet->nom];
                 }
@@ -105,6 +108,20 @@ final class FinDeQueteConstruite
         }
 
         return ['rang_suivant' => $rangSuivant, 'recompense' => $parts];
+    }
+
+    /**
+     * LE PORTEUR D'UNE PIÈCE DE RÉCOMPENSE (lot E4, remarque 9, 2026-11-29) : le premier héros de la quête, dans l'ordre
+     * d'initiative, qui PEUT la porter (`Equipement::estAccessible()`, le même prédicat que l'équipement) ; sans un seul,
+     * le premier — la pièce entre au sac, en dépassement au besoin, elle ne se perd pas.
+     *
+     * @param  \Illuminate\Support\Collection<int, Personnage>  $herosDeLaQuete  déjà dans l'ordre d'initiative
+     */
+    private function porteurDe(\Illuminate\Support\Collection $herosDeLaQuete, \App\Models\Objet $objet): ?Personnage
+    {
+        $equipement = app(\App\Partie\Equipement::class);
+
+        return $herosDeLaQuete->first(fn (Personnage $h) => $equipement->estAccessible($h, $objet)) ?? $herosDeLaQuete->first();
     }
 
     /**

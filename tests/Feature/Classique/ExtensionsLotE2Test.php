@@ -2217,7 +2217,8 @@ it('errant « tour d\'une figure posée » : la carte fait jouer la plus proche 
         expect($resultat['tour_errant']['instance_id'])->toBe((int) $orque->id)
             ->and(collect(app(\App\Partie\JournalCombat::class)->depuisResultat($resultat, 'Albrecht'))->pluck('texte')->first())->toContain('joue un tour');
     } else {
-        expect($resultat['errant_indisponible'] ?? false)->toBeTrue();
+        expect($resultat['errant_indisponible'] ?? false)->toBeTrue()
+            ->and($resultat['errant_raison'] ?? null)->toBe('figure_absente'); // le fil dit POURQUOI (lot E4, remarque 7)
     }
 })->with(['disponible' => [true], 'tombé' => [false]]);
 

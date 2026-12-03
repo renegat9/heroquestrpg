@@ -324,13 +324,13 @@ final class JournalCombat
 
     /**
      * Les listes PLATES d'actions qu'un résultat porte à côté des phases :
-     * les captifs repris, les coups de corne du Minotaure (un héros qui finit
+     * l'ouverture d'un round sans monstre (`ouverture_de_tour` : captif repris, rupture d'un sort, relèvement…), les coups de corne du Minotaure (un héros qui finit
      * son tour à son contact), les MÉTÉORES de Qwindrak (une attaque de figure
      * déclenchée par l'action d'un héros, `MoteurMeteore`) et les annonces du
      * tampon générique (`TamponAnnonces`). Des listes que personne ne lisait —
      * leurs effets étaient publiés, journalisés, et affichés NULLE PART.
      */
-    public const LISTES_PLATES = ['captifs_repris', 'coups_de_corne', 'filets_silencieux', 'meteores', 'annonces_automatiques', 'tour_dangers'];
+    public const LISTES_PLATES = ['ouverture_de_tour', 'coups_de_corne', 'filets_silencieux', 'meteores', 'annonces_automatiques', 'tour_dangers'];
 
     /**
      * Les clés sous lesquelles un piège peut être IMBRIQUÉ dans une action : `declenchement`
@@ -3493,10 +3493,40 @@ final class JournalCombat
         $libelle = $a['libelle'] ?? 'un jet';
         $reussi = self::jetReussi($a);
 
-        return [[
+        $lignes = [[
             'texte' => "{$acteurNom} — {$libelle} : ".($reussi ? 'réussi' : 'échoué'),
             'ton' => $reussi ? 'succes' : 'echec',
         ]];
+
+        // FRACASSER UN MEUBLE (lot E4, remarque 4) : l'effet sur la pièce est la décision du résolveur (`detruit`) — un
+        // quasi-échec ne fracasse rien, et le fil ne le laisse pas deviner. Le butin d'une pièce fouillable détruite (la
+        // dernière fouille rendue au destructeur, `butin`) se lit comme une fouille : même formateur.
+        if (isset($a['mobilier'])) {
+            if (! empty($a['detruit'])) {
+                $lignes[] = ['texte' => self::leMeuble((string) $a['mobilier']).' vole en morceaux : le passage est libre', 'ton' => 'succes'];
+            }
+
+            if (isset($a['butin'])) {
+                $lignes = [...$lignes, ...$this->fouille((array) $a['butin'], $acteurNom)];
+            }
+        }
+
+        return $lignes;
+    }
+
+    /**
+     * Pourquoi le monstre errant tiré n'a pas surgi (lot E4, remarque 7, 2026-11-29). La RAISON est décidée par le résolveur
+     * (`errant_raison` : `figure_absente`, `bestiaire`, `pas_de_case`) ; le fil la dit, sans quoi le joueur n'entend qu'un
+     * bruit qui ne mène à rien. Une phrase, sujet « un monstre errant » — partagée par la fouille et par la note « errants ».
+     */
+    public static function errantNonPlace(string $raison): string
+    {
+        return match ($raison) {
+            'figure_absente' => "la carte fait jouer une figure posée, mais aucune n'est encore en jeu : rien ne se passe",
+            'bestiaire' => "un monstre errant aurait surgi, mais la quête n'en a plus à lâcher",
+            'pas_de_case' => "un monstre errant aurait surgi, mais il n'y a pas de case libre près du héros",
+            default => "un monstre errant aurait surgi, mais il n'a pas pu être placé",
+        };
     }
 
     /**
@@ -3802,7 +3832,7 @@ final class JournalCombat
             // pour vous ».
             default => [$this->info(match (true) {
                 ! empty($a['objet_indisponible']) => "{$acteurNom} ne trouve rien que le groupe puisse utiliser",
-                ! empty($a['errant_indisponible']) => "{$acteurNom} fouille — un bruit, puis plus rien",
+                ! empty($a['errant_indisponible']) => "{$acteurNom} fouille — ".self::errantNonPlace((string) ($a['errant_raison'] ?? '')),
                 default => "{$acteurNom} fouille en vain",
             })],
         };

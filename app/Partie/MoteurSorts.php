@@ -1535,6 +1535,14 @@ final class MoteurSorts
         // l'option : une `lancer_sort` sans plus aucune entrée ne paraît pas.
         $entrees = self::sansCiblesVides($entrees);
 
+        // POURQUOI un sort est grisé (lot E4, remarque 10) : la manette affiche CETTE raison, décidée ici — jamais devinée d'un
+        // seul « épuisé » qui mêle trois causes différentes.
+        foreach ($entrees as $i => $entree) {
+            if (($entree['disponible'] ?? true) === false && isset($entree['sort_id'])) {
+                $entrees[$i]['indisponible'] = $this->raisonSortIndisponible($personnage, (int) $entree['sort_id'], $etat, $oubliesHeros, $quete);
+            }
+        }
+
         if ($entrees !== []) {
             $options[] = [
                 'id' => 'lancer_sort',
@@ -1755,6 +1763,34 @@ final class MoteurSorts
      *
      * @return list<array<string, mixed>>
      */
+    /**
+     * LA RAISON D'UN SORT GRISÉ, et son libellé (lot E4, remarque 10, 2026-11-29). Trois causes, dans l'ordre où elles
+     * comptent : le sort est ÉPUISÉ (lancé, il ne revient qu'à la prochaine quête — en classique, un sort par quête) ; il est
+     * OUBLIÉ pour cette quête (`OubliSorts`) ; il a déjà été lancé CE TOUR (jamais deux fois au même tour).
+     *
+     * @param  list<string>  $oubliesHeros  noms des sorts oubliés pour cette quête (`OubliSorts::oublies()`)
+     * @return array{raison: string, libelle: string}
+     */
+    private function raisonSortIndisponible(Personnage $personnage, int $sortId, ?EtatPersonnageQuete $etat, array $oubliesHeros, Quete $quete): array
+    {
+        $sort = $personnage->sorts()->where('sorts.id', $sortId)->first();
+
+        if ($sort === null || ! (bool) $sort->pivot->disponible) {
+            return [
+                'raison' => 'epuise',
+                'libelle' => $quete->estConstruite()
+                    ? 'Déjà lancé cette quête — un sort par quête, il redevient lançable à la prochaine'
+                    : 'Épuisé — redevient lançable à la prochaine quête',
+            ];
+        }
+
+        if (in_array($sort->nom, $oubliesHeros, true)) {
+            return ['raison' => 'oublie', 'libelle' => 'Oublié pour cette quête — il revient à la prochaine'];
+        }
+
+        return ['raison' => 'deja_lance_ce_tour', 'libelle' => 'Déjà lancé ce tour — jamais deux fois le même sort au même tour'];
+    }
+
     private function entreesEpuisees(Personnage $personnage): array
     {
         return $personnage->sorts()

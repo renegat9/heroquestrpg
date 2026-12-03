@@ -529,9 +529,13 @@ final class CarteConstruite
         $produit = $this->produire($campagne, $quete);
         $carte = $produit['carte'];
 
+        // SOL DE SALLE (`.`) ET SOL DE COULOIR (`,`) : deux sols différents pour l'auteur (lot E4, remarque 8). La roche et les
+        // blocs restent `#`. `Salles::indexDe()` lit la même géométrie que le moteur.
         $grille = [];
         foreach ($carte['cases'] as $y => $ligne) {
-            $grille[$y] = array_map(static fn (string $case): string => $case === 's' ? '.' : '#', $ligne);
+            foreach ($ligne as $x => $case) {
+                $grille[$y][$x] = $case !== 's' ? '#' : (Salles::indexDe($carte['salles'], (int) $x, (int) $y) !== null ? '.' : ',');
+            }
         }
         // Une porte est un BORD de case : un caractère par case ne peut pas la tracer. On marque la case qui la porte ;
         // la légende dit de quel côté elle est. (Un élément posé sur cette case s'écrit par-dessus, plus bas.)
@@ -559,7 +563,11 @@ final class CarteConstruite
         foreach ($produit['acces']['sortie']['cases'] as $c) {
             $grille[$c['y']][$c['x']] = '>';
         }
-        foreach ($produit['acces']['entree']['cases'] as $c) {
+        // L'entrée EN SALLE n'a pas de cases (les héros s'y répartissent) : son ancre, la case du premier héros, porte le `<`.
+        $casesEntree = $produit['acces']['entree']['cases'] !== []
+            ? $produit['acces']['entree']['cases']
+            : [self::acces($quete)['entree']['ancre']];
+        foreach ($casesEntree as $c) {
             $grille[$c['y']][$c['x']] = '<';
         }
         foreach ($produit['monstres'] as $monstre) {
@@ -676,6 +684,29 @@ final class CarteConstruite
     }
 
     /**
+     * Ce que l'aperçu dit d'une sortie DÉCLARÉE (lot E4, remarque 8) : cachée jusqu'à un drapeau, verrouillée et par quoi —
+     * le même format que les portes. Vide pour une sortie ordinaire.
+     *
+     * @param  array<string, mixed>  $sortie
+     */
+    private function etatDeLaSortie(array $sortie): string
+    {
+        $dit = '';
+
+        if (is_string($sortie['cachee_jusqua'] ?? null)) {
+            $dit .= ", cachée jusqu'au drapeau « {$sortie['cachee_jusqua']} »";
+        }
+
+        if (is_array($sortie['verrou'] ?? null)) {
+            $dit .= ', verrouillée ('.($sortie['verrou']['type'] ?? '?')
+                .(isset($sortie['verrou']['objet']) ? ' '.$sortie['verrou']['objet'] : '')
+                .(isset($sortie['verrou']['condition']) ? ' '.$sortie['verrou']['condition'] : '').')';
+        }
+
+        return $dit;
+    }
+
+    /**
      * La légende : une ligne par élément, avec son slug et sa case. Les portes et les blocs n'ont pas de slug ; ils sont
      * nommés par leur case. L'errant n'est pas sur la carte : il est signalé à part.
      *
@@ -684,7 +715,8 @@ final class CarteConstruite
      */
     private function legende(array $quete): array
     {
-        $lignes = [];
+        // Le lexique du plan, en tête (lot E4, remarque 8) : salle, couloir, roche.
+        $lignes = ['  . sol de salle   , sol de couloir   # roche, mur ou bloc'];
         foreach ($quete['portes'] as $porte) {
             $dehors = self::caseDehors($porte);
             $nature = $porte['type'] === 'secrete' ? '? porte secrète' : '+ porte normale';
@@ -700,12 +732,15 @@ final class CarteConstruite
             $lignes[] = "  # bloc : case ({$bloc['x']}, {$bloc['y']})";
         }
         $acces = self::acces($quete);
-        $dire = static fn (array $a): string => $a['type'] === ValidationCampagne::ACCES_PORTE
-            ? "porte, intérieur ({$a['porte']['x']}, {$a['porte']['y']}), côté {$a['porte']['cote']}"
-            : "escalier, coin ({$a['ancre']['x']}, {$a['ancre']['y']}), 2×2";
+        // Le départ dit ce qu'il EST : une porte, un escalier, ou une salle (sans marches) — jamais « escalier » par défaut.
+        $dire = static fn (array $a): string => match ($a['type']) {
+            ValidationCampagne::ACCES_PORTE => "porte, intérieur ({$a['porte']['x']}, {$a['porte']['y']}), côté {$a['porte']['cote']}",
+            ValidationCampagne::ACCES_SALLE => "salle, case de départ ({$a['ancre']['x']}, {$a['ancre']['y']})",
+            default => "escalier, coin ({$a['ancre']['x']}, {$a['ancre']['y']}), 2×2",
+        };
         if (is_array($quete['sortie'] ?? null)) {
             $lignes[] = '  < entrée : '.$dire($acces['entree']);
-            $lignes[] = '  > sortie : '.$dire($acces['sortie']);
+            $lignes[] = '  > sortie : '.$dire($acces['sortie']).$this->etatDeLaSortie($quete['sortie']);
         } else {
             $lignes[] = '  < entrée et sortie : '.$dire($acces['entree']);
         }

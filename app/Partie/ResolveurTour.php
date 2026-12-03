@@ -469,6 +469,12 @@ final class ResolveurTour
         if ($etat->tombe) {
             throw ValidationException::withMessages(['personnage_id' => 'Ce héros est tombé : il ne peut plus agir ce tour.']);
         }
+
+        // ENDORMI (lot E4, remarque 5) : le menu ne lui offre que « Dormir — passer le tour » (`MenuMoteur::generer()`) ; le
+        // reste est refusé ICI, avant toute dépense — une option qui jouerait « tour sauté » ment sur ce qu'elle fait.
+        if (($option['id'] ?? null) !== 'attendre' && $this->dread->herosSousCondition($personnage, 'Endormi')) {
+            throw ValidationException::withMessages(['option_id' => "{$personnage->nom} dort : il ne peut que passer son tour."]);
+        }
         // MANŒUVRE (lettre du livret, 2026-11-12) : une manœuvre joue alors que l'activation est déjà jouée — `a_joue`
         // ne ferme que l'activation, et la main de la manœuvre est lue par `manoeuvre_arene` (`OrdreDuTour`).
         if ($etat->a_joue && ! $etat->manoeuvre_arene) {
@@ -1406,9 +1412,9 @@ final class ResolveurTour
         $avantChausseTrappes = $this->tronquerSurGlace($quete, $this->tronquerSurRacines($quete, $chemin, $personnage), $personnage);
         $tronque = $this->tronquerSurChausseTrappes($quete, $avantChausseTrappes, $personnage, null, true);
         // « On any other roll result, their movement ends » (Chausse-trappes, *Rise of the Dread Moon* p. 2-3) : le MOUVEMENT
-        // finit, pas seulement le pas — le reste des points est perdu (le tour, lui, continue : l'action reste). Mode classique
-        // (partie d'essai du lot E4, 2026-11-29) ; le RPG garde ses points restants — défaut signalé à René, branche isolée.
-        $arretChausseTrappes = $quete->estConstruite() && count($tronque) < count($avantChausseTrappes);
+        // finit, pas seulement le pas — le reste des points est perdu (le tour, lui, continue : l'action reste). Partie d'essai du
+        // lot E4 (classique), puis RPG et arène sur décision de René (2026-11-29) : c'est la même carte.
+        $arretChausseTrappes = count($tronque) < count($avantChausseTrappes);
 
         // PONT DE CORDE (mode classique, lot E2 — F9907 q. 15 C) : la première case de pont du trajet lance le dé rouge, une
         // fois par tour ; 1-2, le héros s'y agrippe — le trajet s'arrête là. Rien n'est écrit avant le contrôle des pièges
@@ -5351,6 +5357,10 @@ final class ResolveurTour
             $this->mobilier->marquerTentativeDestruction($quete->carte, $index, (int) $personnage->id);
 
             $payload['mobilier'] = $option['parametres']['nom'] ?? null;
+
+            // LA DÉCISION, publiée dans les deux cas (lot E4, remarque 4) : seule une réussite (`estReussi()`) fracasse ;
+            // un quasi-échec (`reussite_mixte`) tient, et la réponse doit le dire sans qu'on relise `succes` (un nombre de crânes).
+            $payload['detruit'] = false;
 
             if ($resultat->estReussi()) {
                 $payload = [...$payload, ...$this->fracasserMobilier(
@@ -12648,7 +12658,7 @@ final class ResolveurTour
                 ->sortBy(fn (InstanceMonstre $m) => abs((int) $m->position_x - (int) $etat->position_x) + abs((int) $m->position_y - (int) $etat->position_y))
                 ->first();
             if ($figure === null) {
-                return ['issue' => 'rien', 'errant_indisponible' => true];
+                return ['issue' => 'rien', 'errant_indisponible' => true, 'errant_raison' => 'figure_absente'];
             }
             $cibles = $this->ciblesDesMonstres($quete);
             $action = $cibles->isNotEmpty() ? $this->jouerMonstre($groupe, $quete, $figure->load('monstre'), $cibles) : null;
@@ -12674,6 +12684,8 @@ final class ResolveurTour
             // Budget errant épuisé / bestiaire indisponible : rien ne sort.
             $payload['issue'] = 'rien';
             $payload['errant_indisponible'] = true;
+            // LA RAISON, dite au fil (lot E4, remarque 7) : pas de figure au bestiaire de la quête, ou pas une case libre près du fouilleur.
+            $payload['errant_raison'] = app(MonstreErrant::class)->poseDeLaQuete($quete) === null ? 'bestiaire' : 'pas_de_case';
         } else {
             // PLUSIEURS figures (mode classique, lot E1) : toutes publiées ; la première reste `monstre`.
             if (count($sortis) > 1) {
@@ -18056,7 +18068,13 @@ final class ResolveurTour
             throw ValidationException::withMessages([
                 'option_id' => $quete->sortieEnPersonne() && ! $quete->sortieDisponible()
                     ? 'Vous n\'avez pas encore accompli ce pourquoi vous êtes venus.'
-                    : 'Il faut se tenir sur '.$quete->nomDeLaSortie().' pour quitter le donjon.',
+                    // Le message dit ce qui manque vraiment (lot E4, remarque 1) : une sortie encore cachée, ou une quête qui n'a pas
+                    // de case de sortie, n'ont ni « escalier » ni « porte » où se tenir.
+                    : match (true) {
+                        $quete->sortieCachee() => 'La sortie reste à trouver.',
+                        $quete->sortieDuDonjon()['cases'] === [] && ! $quete->estSecondeMoitie() => 'Cette quête n\'a pas de sortie où quitter le donjon.',
+                        default => 'Il faut se tenir sur '.$quete->nomDeLaSortie().' pour quitter le donjon.',
+                    },
             ]);
         }
 
@@ -18970,8 +18988,10 @@ final class ResolveurTour
                 $actions = $this->rejouerPhaseMonstres($groupe, $quete, $actions, 0)['actions'];
             }
 
+            // Toutes les annonces d'OUVERTURE du round (captif repris, rupture d'un sort, tour perdu, regain…) : `ouverture_de_tour` (ex-`captifs_repris`)
+            // était un nom historique qui mentait sur le contenu (lot E4, remarque 5).
             if ($actions !== []) {
-                $resultat['captifs_repris'] = $actions;
+                $resultat['ouverture_de_tour'] = $actions;
             }
 
             return $this->donjonNettoye($resultat, $quete);

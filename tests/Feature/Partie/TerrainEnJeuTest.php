@@ -798,3 +798,20 @@ it("laisse un monstre ÉTHÉRÉ ignorer les chausse-trappes — « unaffected by
 
     expect((int) $scene['instance']->position_x)->toBe(1);
 });
+
+it('René, 2026-11-29 : une chausse-trappe qui arrête un héros finit son MOUVEMENT (« their movement ends ») — l\'action reste', function () {
+    $scene = sceneTerrainGlace([array_fill(0, 8, 's')], herosPos: ['x' => 0, 'y' => 0]);
+    $carte = $scene['quete']->carte;
+    $grille = (array) $carte->grille;
+    $grille['chausse_trappes'] = [['x' => 2, 'y' => 0]];
+    $carte->update(['grille' => $grille]);
+    ajouterSecondHeros($scene['quete'], $scene['groupe']->fresh(), ['x' => 7, 'y' => 0]);
+
+    desFiges(array_fill(0, 40, 1)); // 1 = crâne au dé de combat : le pas s'arrête
+    app(ResolveurTour::class)->resoudre($scene['groupe']->fresh(), $scene['heros'], optionDeplacement(), ['x' => 5, 'y' => 0]);
+
+    $etat = $scene['etatHeros']->fresh();
+    expect((int) $etat->position_x)->toBe(2)
+        ->and((int) $etat->deplacement_restant)->toBe(0)
+        ->and((bool) $etat->a_agi)->toBeFalse();
+});

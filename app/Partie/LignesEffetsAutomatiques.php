@@ -948,7 +948,10 @@ trait LignesEffetsAutomatiques
                         ? ['texte' => JournalCombat::rejetonsPoses((array) $effet['rejetons'], $heros), 'ton' => 'subit']
                         : ($noms !== []
                         ? ['texte' => implode(', ', $noms).(count($noms) > 1 ? ' surgissent' : ' surgit').' de nulle part !', 'ton' => 'subit']
-                        : ['texte' => 'Rien ne surgit : aucun monstre errant ne rôde', 'ton' => 'info']);
+                        // Un errant TIRÉ qui n'a pas pu surgir n'est pas « aucun monstre ne rôde » : la raison est dite (lot E4, remarque 7).
+                        : (! empty($effet['indisponible'])
+                            ? ['texte' => ucfirst(JournalCombat::errantNonPlace((string) ($effet['errant_raison'] ?? ''))), 'ton' => 'info']
+                            : ['texte' => 'Rien ne surgit : aucun monstre errant ne rôde', 'ton' => 'info']));
                     break;
                 // Lot E2 (*First Light* q. 6) : la bataille s'ouvre.
                 case 'bataille':
@@ -1070,6 +1073,8 @@ trait LignesEffetsAutomatiques
                 case 'reveler_porte':
                     if (! empty($effet['revelee'])) {
                         $lignes[] = ['texte' => 'Une porte secrète se dévoile', 'ton' => 'info'];
+                    } elseif (! empty($effet['deja'])) {
+                        $lignes[] = ['texte' => 'La porte '.self::lieuDePorteDeNote($effet).' était déjà révélée', 'ton' => 'info'];
                     }
                     break;
                 // Lot K6 (*Dread Moon*) : la réputation, l'offre déclarée, le mercenaire débloqué.
@@ -1207,15 +1212,34 @@ trait LignesEffetsAutomatiques
                     $lignes[] = ['texte' => $jouent->isEmpty() ? 'Aucune figure ne joue' : 'Les figures jouent avant les héros : '.$jouent->implode(', '), 'ton' => 'info'];
                     break;
                 case 'ouvrir_porte':
-                    // Lot K5a : une porte déjà ouverte ne se raconte pas.
+                    // Lot K5a : une porte déjà ouverte ne se raconte pas comme une ouverture. Lot E4, remarque 6 : elle le DIT.
                     if (! empty($effet['ouverte'])) {
                         $lignes[] = ['texte' => 'Une porte s\'ouvre d\'elle-même', 'ton' => 'info'];
+                    } elseif (! empty($effet['deja'])) {
+                        $lignes[] = ['texte' => ($effet['porte'] ?? null) === 'sortie'
+                            ? 'La porte de sortie était déjà ouverte'
+                            : 'La porte '.self::lieuDePorteDeNote($effet).' était déjà ouverte', 'ton' => 'info'];
                     }
                     break;
             }
         }
 
         return $lignes;
+    }
+
+    /** La porte d'une note, dite par sa case et son côté : « au nord de la case (3, 2) » (lot E4, remarque 6). */
+    private static function lieuDePorteDeNote(array $effet): string
+    {
+        $cote = match ((string) ($effet['cote'] ?? '')) {
+            'n' => 'au nord', 's' => 'au sud', 'e' => 'à l\'est', 'o' => 'à l\'ouest', default => null,
+        };
+        $case = $effet['case'] ?? null;
+
+        if (! is_array($case)) {
+            return 'de la note';
+        }
+
+        return $cote === null ? "en ({$case['x']}, {$case['y']})" : "{$cote} de la case ({$case['x']}, {$case['y']})";
     }
 
     private function voteResolu(array $a): array

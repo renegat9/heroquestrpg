@@ -75,26 +75,56 @@ print(f"MOI {moi['nom']} en ({moi['x']},{moi['y']}) — {moi.get('pv_body')} PV 
 if moi.get("reaction_en_attente"):
     print("⚠ RÉACTION EN ATTENTE :", json.dumps(moi["reaction_en_attente"], ensure_ascii=False)[:300])
 
-# --- ESCALIER ET SORTIE (2026-10-05, puis 2026-10-10) : décisions publiées par le
+# --- ESCALIER ET SORTIE (2026-10-05, puis 2026-10-10, puis lot E4 remarque 1, 2026-11-29) : décisions publiées par le
 # serveur, lues telles quelles. `carte.escalier` : position et taille (2×2).
-# `quete.sortie` : `ouverte`, `salle_depart_requise`, `absents` (noms des héros
-# DEBOUT hors de la salle de départ) et `consigne` prête à afficher. Aucune
-# position de salle n'est comparée ici : la décision est déjà prise côté serveur.
+# ⚠ `carte.escalier` est l'ESCALIER D'ENTRÉE d'une quête dont la sortie est une PORTE : il n'est « la sortie » que si
+# `quete.sortie.type == "escalier"`. La porte de sortie est dans `carte.acces` (role `sortie` ou `entree_sortie`).
+# `quete.sortie` (lot E4) : `type` et `lieu` = PAR OÙ l'on quitte le donjon (null sans sortie visible) ; `cachee` = la sortie
+# n'existe pas encore pour le groupe ; `ouverte` = l'objectif est accompli ET la sortie n'est ni cachée ni fermée ;
+# `verrouillee` + `verrou.libelle` = POURQUOI elle est fermée (décidé par le serveur) ; `absents` / `salle_depart_requise` =
+# le RPG seulement (en classique, pas de salle de départ). Aucune position de salle n'est comparée ici.
 sortie = (etat.get("quete") or {}).get("sortie") or {}
 esc = carte.get("escalier")
+type_sortie = sortie.get("type")
+portes_sortie = [a for a in (carte.get("acces") or []) if a.get("role") in ("sortie", "entree_sortie")]
 if esc:
     ex, ey, el, eh = esc["x"], esc["y"], esc["l"], esc["h"]
     d_esc = min(abs(cx - moi["x"]) + abs(cy - moi["y"])
                 for cx in range(ex, ex + el) for cy in range(ey, ey + eh))
-    print(f"ESCALIER (sortie du donjon) en ({ex},{ey}), taille {el}×{eh} — "
-          f"distance du héros : {d_esc}" + (" — TU ES SUR L'ESCALIER" if d_esc == 0 else ""))
+    if type_sortie == "escalier":
+        print(f"ESCALIER (sortie du donjon) en ({ex},{ey}), taille {el}×{eh} — "
+              f"distance du héros : {d_esc}" + (" — TU ES SUR L'ESCALIER" if d_esc == 0 else ""))
+    else:
+        print(f"ESCALIER d'ENTRÉE en ({ex},{ey}), taille {el}×{eh} — PAS la sortie ici — "
+              f"distance du héros : {d_esc}")
 else:
-    print("ESCALIER : aucun sur cette carte (pas de salle de départ exigée)")
+    print("ESCALIER : aucun sur cette carte")
 if sortie:
     absents = sortie.get("absents") or []
     requise = bool(sortie.get("salle_depart_requise"))
-    print("SORTIE : " + ("OUVERTE" if sortie.get("ouverte") else "fermée")
-          + ("" if requise else " (salle de départ non exigée)"))
+    if sortie.get("cachee"):
+        print("SORTIE : cachée — elle n'existe pas encore pour le groupe : rien à franchir, rien à chercher sans drapeau")
+    elif type_sortie is None:
+        print("SORTIE : aucune par où quitter le donjon sur cette quête")
+    else:
+        lieu = sortie.get("lieu") or ("l'escalier" if type_sortie == "escalier" else "la porte de sortie")
+        if sortie.get("ouverte"):
+            etat_sortie = "OUVERTE (objectif accompli)"
+        elif sortie.get("verrouillee"):
+            etat_sortie = "VERROUILLÉE"
+        else:
+            etat_sortie = "pas encore ouverte (objectif non atteint)"
+        print(f"SORTIE : {lieu} — {etat_sortie}")
+        if portes_sortie and type_sortie == "porte":
+            a = portes_sortie[0]
+            print(f"  porte de sortie : case ({a['x']},{a['y']}), côté {a.get('cote')} — « {a.get('libelle')} »")
+        if sortie.get("verrou"):
+            print(f"  verrou : {sortie['verrou'].get('libelle')}")
+        # Toi, sur la case de sortie ? Escalier : une de ses cases ; porte : la case devant elle (`carte.acces`).
+        if type_sortie == "escalier" and esc and d_esc == 0:
+            print("  toi : TU ES SUR LA CASE DE SORTIE (l'escalier)")
+        if type_sortie == "porte" and any((a["x"], a["y"]) == (moi["x"], moi["y"]) for a in portes_sortie):
+            print("  toi : TU ES SUR LA CASE DE SORTIE (devant la porte de sortie)")
     if requise:
         if moi.get("tombe"):
             toi = "à terre (la sortie ne compte que les héros debout)"

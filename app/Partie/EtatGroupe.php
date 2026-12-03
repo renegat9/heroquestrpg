@@ -369,21 +369,38 @@ final class EtatGroupe
     }
 
     /**
-     * Bloc `quete.sortie` : `{ouverte, salle_depart_requise, rassemble, absents[], consigne}`.
-     * `consigne` n'est renseignée que lorsque la sortie est OUVERTE et que des
-     * héros debout n'ont pas rejoint la salle de départ.
+     * Bloc `quete.sortie` : `{ouverte, type, lieu, cachee, verrouillee, verrou, salle_depart_requise, rassemble, absents[],
+     * consigne, consigne_extraction}`. `ouverte` = la sortie est franchissable par le groupe sans jet ni clé (objectif
+     * accompli, pas cachée, pas verrouillée — lot E4, remarque 1). `consigne` n'est renseignée que lorsque la sortie est
+     * OUVERTE et que des héros debout n'ont pas rejoint la salle de départ (RPG) ; en classique, c'est la consigne de sortie.
      *
-     * @return array{ouverte: bool, salle_depart_requise: bool, rassemble: bool, absents: list<string>, consigne: string|null, consigne_extraction: string|null}
+     * @return array{ouverte: bool, type: string|null, lieu: string|null, cachee: bool, verrouillee: bool, verrou: array{type: string, libelle: string}|null, salle_depart_requise: bool, rassemble: bool, absents: list<string>, consigne: string|null, consigne_extraction: string|null}
      */
     private function sortie(Quete $quete): array
     {
-        $ouverte = $quete->sortieDisponible();
+        $ouverte = $quete->sortieOuverte();
 
-        // SORTIE CASE PAR CASE (mode classique) : ni rassemblement ni absents — chacun sort par l'escalier. La consigne
-        // est celle de `Quete::consigneDeSortie()`, publiée ici comme l'autre : aucun écran ne teste le mode.
+        // CE QUE LA SORTIE EST (lot E4, remarque 1, 2026-11-29). `type` et `lieu` disent PAR OÙ l'on quitte le donjon — jamais
+        // « l'escalier » par défaut, quand la sortie est une porte. `cachee` : une sortie qui n'existe pas encore ne publie ni son
+        // lieu ni son verrou (un verrou révélé trahirait la porte). `verrou` : pourquoi elle est fermée, décidé par
+        // `VerrouDeSortie` ; `verrouillee` est là pour l'écran qui ne lit qu'un booléen.
+        $sortieDuDonjon = $quete->sortieDuDonjon();
+        $ayantSortie = $sortieDuDonjon['cases'] !== [] && ! $quete->sortieCachee();
+        $verrou = $ayantSortie ? app(\App\Partie\Classique\VerrouDeSortie::class)->verrou($quete) : null;
+        $decrit = [
+            'ouverte' => $ouverte,
+            'type' => $ayantSortie ? $sortieDuDonjon['type'] : null,
+            'lieu' => $ayantSortie ? $quete->nomDeLaSortie() : null,
+            'cachee' => $quete->sortieCachee(),
+            'verrouillee' => $verrou !== null,
+            'verrou' => $verrou === null ? null : ['type' => $verrou['type'], 'libelle' => \App\Partie\Classique\VerrouDeSortie::libelle($verrou)],
+        ];
+
+        // SORTIE CASE PAR CASE (mode classique) : ni rassemblement ni absents — chacun sort en personne, par une case de sortie.
+        // La consigne est celle de `Quete::consigneDeSortie()`, publiée ici comme l'autre : aucun écran ne teste le mode.
         if ($quete->sortieEnPersonne()) {
             return [
-                'ouverte' => $ouverte,
+                ...$decrit,
                 'salle_depart_requise' => false,
                 'rassemble' => true,
                 'absents' => [],
@@ -395,7 +412,7 @@ final class EtatGroupe
         $r = $quete->rassemblementDepart();
 
         return [
-            'ouverte' => $ouverte,
+            ...$decrit,
             'salle_depart_requise' => $r['actif'],
             'rassemble' => $r['rassemble'],
             'absents' => array_column($r['absents'], 'nom'),

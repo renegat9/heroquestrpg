@@ -97,7 +97,9 @@ const groupes = computed(() => {
 /** Ligne d'information sous le nom : ce que l'entrée coûte ou ce qu'elle est. */
 function meta(entree) {
     if (entree.disponible === false) {
-        return 'Épuisé — redevient lançable à la prochaine quête';
+        // LA RAISON est décidée par le serveur (`MoteurSorts::raisonSortIndisponible()`) : épuisé, oublié, ou déjà lancé
+        // ce tour. Le repli ne sert qu'à une entrée d'un serveur qui ne publie pas encore la raison.
+        return entree.indisponible?.libelle ?? 'Épuisé — redevient lançable à la prochaine quête';
     }
 
     // Le coût n'est affiché que pour les objets, dont la liste MÊLE le gratuit

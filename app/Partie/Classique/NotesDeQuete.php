@@ -779,7 +779,8 @@ final class NotesDeQuete
             }
         }
 
-        return ['monstres' => $noms, ...(! empty($fragment['errant_indisponible']) ? ['indisponible' => true] : [])];
+        return ['monstres' => $noms, ...(! empty($fragment['errant_indisponible'])
+            ? ['indisponible' => true, 'errant_raison' => (string) ($fragment['errant_raison'] ?? '')] : [])];
     }
 
     /**
@@ -1182,11 +1183,31 @@ final class NotesDeQuete
     {
         // LA PORTE DE SORTIE verrouillée (René, 2026-11-20) : `Classique\VerrouDeSortie`, son seul point de passage.
         if (($effet['porte'] ?? null) === 'sortie') {
-            return ['porte' => 'sortie', 'ouverte' => app(VerrouDeSortie::class)->deverrouiller($quete)];
+            $ouverte = app(VerrouDeSortie::class)->deverrouiller($quete);
+
+            // Déjà déverrouillée : `deja` le dit, pour que le fil n'annonce pas une ouverture (lot E4, remarque 6).
+            return ['porte' => 'sortie', 'ouverte' => $ouverte, ...($ouverte ? [] : ['deja' => true])];
         }
         $index = (int) ($effet['porte'] ?? -1);
+        $ouverte = app(ResolveurTour::class)->ouvrirPorteParNote($quete, $index);
 
-        return ['porte' => $index, 'ouverte' => app(ResolveurTour::class)->ouvrirPorteParNote($quete, $index)];
+        return ['porte' => $index, 'ouverte' => $ouverte, ...($ouverte ? [] : $this->porteDejaLa($quete, $index))];
+    }
+
+    /**
+     * LA PORTE QU'UNE NOTE TROUVE DÉJÀ DANS L'ÉTAT QU'ELLE VISE (lot E4, remarque 6, 2026-11-29) : `deja` et l'identité de la
+     * porte — sa case et son côté —, pour que le fil dise laquelle, et que c'était déjà le cas. `[]` si la porte n'existe pas
+     * (rien à dire : la note visait une porte absente, et le fil se tait comme avant).
+     *
+     * @return array<string, mixed>
+     */
+    private function porteDejaLa(Quete $quete, int $index): array
+    {
+        $porte = data_get($quete->carte?->grille, "portes.{$index}");
+
+        return is_array($porte)
+            ? ['deja' => true, 'case' => ['x' => (int) $porte['x'], 'y' => (int) $porte['y']], 'cote' => (string) ($porte['cote'] ?? '')]
+            : [];
     }
 
     /**
@@ -1214,7 +1235,10 @@ final class NotesDeQuete
         $index = (int) ($effet['porte'] ?? -1);
         $carte = $quete->carte;
 
-        return ['porte' => $index, 'revelee' => $carte !== null && app(MoteurPortes::class)->revelerParNote($carte, $index)];
+        $revelee = $carte !== null && app(MoteurPortes::class)->revelerParNote($carte, $index);
+
+        // Déjà révélée (ou pas secrète) : `deja`, avec la porte — le fil le dit (lot E4, remarque 6).
+        return ['porte' => $index, 'revelee' => $revelee, ...($revelee || $carte === null ? [] : $this->porteDejaLa($quete, $index))];
     }
 
     /**

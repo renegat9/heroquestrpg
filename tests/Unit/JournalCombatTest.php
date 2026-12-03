@@ -552,3 +552,67 @@ describe('JournalCombat — un quasi-échec s\'annonce comme un échec', functio
             ->and($l[1]['texte'])->toContain('100 pièces');
     });
 });
+
+it('une fouille où le monstre errant n\'a pas pu surgir dit POURQUOI (lot E4, remarque 7) — jamais « un bruit, puis plus rien »', function (string $raison, string $attendu) {
+    $l = lignes([
+        'type' => 'fouille_mobilier', 'issue' => 'rien', 'errant_indisponible' => true, 'errant_raison' => $raison,
+    ], 'Krogar');
+
+    $textes = collect($l)->pluck('texte')->join(' | ');
+
+    expect($textes)->toContain($attendu)
+        ->and($textes)->not->toContain('un bruit, puis plus rien');
+})->with([
+    'pas de case libre' => ['pas_de_case', 'aurait surgi, mais il n\'y a pas de case libre'],
+    'bestiaire sans figure' => ['bestiaire', 'aurait surgi, mais la quête n\'en a plus'],
+    'figure du tour absente' => ['figure_absente', 'aucune n\'est encore en jeu'],
+]);
+
+it('une note « errants » dont le monstre tiré n\'a pas pu surgir dit la raison, sans « aucun monstre ne rôde » (lot E4, remarque 7)', function () {
+    $l = lignes([
+        'type' => 'note_de_quete', 'personnage' => 'Krogar',
+        'effets' => [['effet' => 'errants', 'monstres' => [], 'indisponible' => true, 'errant_raison' => 'pas_de_case']],
+    ], 'Krogar');
+
+    $textes = collect($l)->pluck('texte')->join(' | ');
+
+    expect($textes)->toContain("Un monstre errant aurait surgi, mais il n'y a pas de case libre")
+        ->and($textes)->not->toContain('aucun monstre errant ne rôde');
+});
+
+it('une note « errants » sans errant tiré garde sa phrase : rien ne rôde', function () {
+    $l = lignes([
+        'type' => 'note_de_quete', 'personnage' => 'Krogar',
+        'effets' => [['effet' => 'errants', 'monstres' => []]],
+    ], 'Krogar');
+
+    expect(collect($l)->pluck('texte')->join(' | '))->toContain('aucun monstre errant ne rôde');
+});
+
+it('une note qui ouvre ou révèle une porte DÉJÀ ouverte dit laquelle et que c\'était déjà le cas (lot E4, remarque 6)', function () {
+    $l = lignes([
+        'type' => 'note_de_quete', 'personnage' => 'Krogar',
+        'effets' => [
+            ['effet' => 'ouvrir_porte', 'porte' => 1, 'ouverte' => false, 'deja' => true, 'case' => ['x' => 3, 'y' => 2], 'cote' => 'n'],
+            ['effet' => 'reveler_porte', 'porte' => 2, 'revelee' => false, 'deja' => true, 'case' => ['x' => 9, 'y' => 5], 'cote' => 's'],
+            ['effet' => 'ouvrir_porte', 'porte' => 'sortie', 'ouverte' => false, 'deja' => true],
+        ],
+    ], 'Krogar');
+
+    $textes = collect($l)->pluck('texte')->join(' | ');
+
+    expect($textes)->toContain('La porte au nord de la case (3, 2) était déjà ouverte')
+        ->and($textes)->toContain('La porte au sud de la case (9, 5) était déjà révélée')
+        ->and($textes)->toContain('La porte de sortie était déjà ouverte')
+        ->and($textes)->not->toContain('s\'ouvre d\'elle-même')
+        ->and($textes)->not->toContain('se dévoile');
+});
+
+it('le fil lit l\'ouverture d\'un round (`ouverture_de_tour`) : la rupture d\'un sort s\'y dit (lot E4, remarque 5)', function () {
+    $l = lignes([
+        'type' => 'attente',
+        'ouverture_de_tour' => [['type' => 'rupture_sort_dread', 'nom' => 'Grom', 'condition' => 'Endormi', 'rompu' => true]],
+    ], 'Krogar');
+
+    expect(collect($l)->pluck('texte')->join(' | '))->toContain('Grom');
+});

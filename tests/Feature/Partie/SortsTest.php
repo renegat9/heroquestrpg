@@ -767,3 +767,45 @@ it('sans Réserve arcanique, un second sort le même tour est refusé (comportem
         'parametres' => ['cle' => 'sort:'.sortIdParNom('Eau de Guérison'), 'cible_id' => $mage->id, 'cible_type' => 'heros'],
     ])->assertStatus(422);
 });
+
+it('un sort grisé DIT POURQUOI (lot E4, remarque 10) : épuisé, déjà lancé ce tour — la raison est décidée ici, jamais devinée au libellé', function () {
+    [$alice, $groupe, $mage, $quete] = demarrerQueteSorts();
+    $boule = sortIdParNom('Boule de Feu');
+    $entree = fn (int $sortId) => entreesDe(optionsMenuSorts($groupe, $alice, $mage), 'lancer_sort', 'sorts')->firstWhere('cle', "sort:{$sortId}");
+
+    // 1. Épuisé : lancé, il ne revient qu'à la prochaine quête.
+    DB::table('personnage_sorts')->where('personnage_id', $mage->id)->where('sort_id', $boule)->update(['disponible' => false]);
+    expect($entree($boule)['disponible'])->toBeFalse()
+        ->and($entree($boule)['indisponible']['raison'])->toBe('epuise')
+        ->and($entree($boule)['indisponible']['libelle'])->toContain('redevient lançable à la prochaine quête');
+
+    // 2. Déjà lancé CE TOUR : le sort est encore au grimoire, mais pas deux fois au même tour.
+    DB::table('personnage_sorts')->where('personnage_id', $mage->id)->where('sort_id', $boule)->update(['disponible' => true]);
+    $etat = EtatPersonnageQuete::where('quete_id', $quete->id)->where('personnage_id', $mage->id)->firstOrFail();
+    \App\Partie\MoteurSorts::marquerLanceCeTour($etat, $boule);
+
+    expect($entree($boule)['disponible'])->toBeFalse()
+        ->and($entree($boule)['indisponible']['raison'])->toBe('deja_lance_ce_tour')
+        ->and($entree($boule)['indisponible']['libelle'])->toContain('ce tour');
+
+    // 3. Un sort lançable n'a pas de raison : le libellé ne s'affiche que là où il y en a une.
+    expect($entree(sortIdParNom('Eau de Guérison')))->not->toHaveKey('indisponible');
+});
+
+it('un héros ENDORMI n\'a qu\'une option claire, « Dormir — passer le tour » ; le résolveur refuse le reste sans rien dépenser (lot E4, remarque 5)', function () {
+    [$alice, $groupe, $mage, $quete] = demarrerQueteSorts();
+    $mage->conditions()->attach(\App\Models\Condition::where('nom', 'Endormi')->value('id'), ['duree' => 0, 'source' => 'sort_dread:Sommeil']);
+
+    $options = optionsMenuSorts($groupe, $alice, $mage);
+    expect($options->pluck('id')->all())->toBe(['attendre'])
+        ->and($options->first()['libelle'])->toBe('Dormir — passer le tour');
+
+    // Une option qu'il ne peut pas jouer : refusée, et son créneau n'est pas dépensé.
+    $this->actingAs($alice, 'joueur')->postJson('/api/groupes/table-1/choix', ['option_id' => 'se_deplacer', 'parametres' => ['x' => 3, 'y' => 3]])
+        ->assertStatus(422);
+    expect(EtatPersonnageQuete::where('quete_id', $quete->id)->where('personnage_id', $mage->id)->value('a_joue'))->toBeFalsy();
+
+    // Celle qu'il peut jouer : son tour est sauté — le résultat le dit, le fil l'annonce.
+    $reponse = $this->actingAs($alice, 'joueur')->postJson('/api/groupes/table-1/choix', ['option_id' => 'attendre'])->assertStatus(202);
+    expect($reponse->json('resultat.type'))->toBe('heros_endormi');
+});

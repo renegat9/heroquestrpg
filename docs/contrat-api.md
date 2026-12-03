@@ -2052,11 +2052,11 @@ serveur**, jamais à re-dériver de `allie_id`. Deux profils, deux devenirs :
   journalisé à la fermeture du round (`ResolveurTour::ouvrirNouveauTour()`,
   même round-boundary que la détection de TPK) — le payload remonte sous
   `resultat.tour_monstres.actions` (round qui enchaînait une phase de
-  monstres) ou `resultat.captifs_repris` (round sans monstre, mais où le
+  monstres) ou `resultat.ouverture_de_tour` (round sans monstre, mais où le
   porteur est quand même tombé — piège, terrain…). ⚠ **Depuis le 2026-10-09,
-  `resultat.captifs_repris` porte TOUTES les annonces d'ouverture d'un round
+  `resultat.ouverture_de_tour` porte TOUTES les annonces d'ouverture d'un round
   sans monstre** (captif repris, `rupture_sort_dread`, `tour_perdu`,
-  `regain_corps`, `phase_rejouee`) — nom historique conservé — et le fil de combat la lit comme
+  `regain_corps`, `phase_rejouee`) — renommée de `captifs_repris` le 2026-11-29 (lot E4, remarque 5), dont le nom mentait — et le fil de combat la lit comme
   les phases de monstres (`JournalCombat::actionsDuTour()`). Avant cette date
   personne ne la lisait : ces annonces étaient muettes dans tout round où le
   groupe n'avait plus de monstre.
@@ -2189,7 +2189,7 @@ toutes deux sont fermées.
   sens), et chaque type annoncé rend une vraie ligne.
 - **Les listes d'actions du résultat** sont toutes parcourues
   (`JournalCombat::PHASES` : `tour_monstres`, `tour_allies`, `tour_sbires` ;
-  `JournalCombat::LISTES_PLATES` : `captifs_repris`, `coups_de_corne`,
+  `JournalCombat::LISTES_PLATES` : `ouverture_de_tour`, `coups_de_corne`,
   `filets_silencieux`, `meteores`, `annonces_automatiques`) et les actions IMBRIQUÉES aussi :
   `action` (l'embusqué joue tout de suite), `embuscades` et `apparitions` (d'un
   déplacement ou d'une action), `actions_composites`.
@@ -4362,7 +4362,7 @@ releve: true}` : à l'ouverture du round, un héros à terre gagne 1 point de Co
 et SE RELÈVE, si aucun monstre n'est actif (la définition de la fin de combat)
 et si au moins un autre héros est debout (`ResolveurTour::relevementsStory()`).
 Même remontée que les deux payloads ci-dessus (`tour_monstres.actions`, ou
-`captifs_repris` round sans monstre), journalisé ; la scène « se relève » sur la
+`ouverture_de_tour` round sans monstre), journalisé ; la scène « se relève » sur la
 table vient de l'observateur `tombe` (`AnnonceurChute`), pas de ce payload. Le
 soin d'urgence ne change pas : la réaction `soin_urgence` offre déjà les sorts de
 soin disponibles au héros qui tombe, sans condition sur `a_joue`.
@@ -6107,8 +6107,8 @@ dans le mode classique »). Ce lot porte ce qui sert à trois livrets ou plus. M
   celles que le mode RPG ajoute déjà sous le thème. Frozen Horror (6 cartes) et Mage du Miroir (4) : textes absents de
   leurs livrets, non portées.
 - **Récompense en objets, et conditionnelle** — `recompense.objets: [{slug, chacun?}]` (« the Elf receives an elven chain
-  mail », F7539 q. 1 ; « each hero receives a Ring of Fortitude », G0052) : au premier héros de la quête dans l'ordre
-  du tour, ou à chacun ; `recompense.si_drapeau` (« 300 gold coins if Udren is alive ») : or et objets versés
+  mail », F7539 q. 1 ; « each hero receives a Ring of Fortitude », G0052) : au premier héros de la quête, dans l'ordre du tour,
+  QUI PEUT LA PORTER (lot E4, remarque 9 — voir la section « Remarques de la partie d'essai »), ou à chacun ; `recompense.si_drapeau` (« 300 gold coins if Udren is alive ») : or et objets versés
   seulement si le drapeau est posé (sinon `recompense_perdue`). L'annonce `recompense_quete` porte `objets:
   [{personnage_id, nom, objet}]`.
 - **Sorts de Dread et capacités dans le profil d'auteur** (monstre posé, `apparition`, errant) :
@@ -7727,7 +7727,7 @@ la partie :
   début de tour (`MoteurSorts::conditionsARompre()`) ignore. Source désormais `sort_dread:<sort>`, comme pour un monstre : l'endormi
   lance ses dés d'Esprit à chaque tour, un 6 le réveille (`MoteurDread::controlerHerosDePiege()`).
 - **Chausse-trappes** (« they must end their movement », Dread Moon p. 2-3) : un héros arrêté perd le RESTE de ses points de
-  mouvement (`deplacement_restant` 0) ; son action reste. Mode classique ; le RPG garde ses points (signalé à René).
+  mouvement (`deplacement_restant` 0) ; son action reste. Tous les modes (RPG et arène sur décision de René, 2026-11-29).
 - **Une sortie à clé reste ouverte** une fois que son porteur l'a franchie (`ResolveurTour`, sortie en personne →
   `VerrouDeSortie::deverrouiller()`) : le porteur qui sortait enfermait ses compagnons.
 - **Pas de fouille de MEUBLE en classique** (`fouiller_mobilier_*` ni offert ni accepté, 422) : le livret fouille le trésor de la
@@ -7983,6 +7983,74 @@ forme de payload existant ne change ; trois annonces s'ajoutent (`miroir_monstre
   modes. Payload : `captif_perdu` {`personnage`, `allie`, `allie_id`, `mercenaire_id`} (phrase : « X tombe : Y est emmené… »).
 - **Preuves** : `tests/Feature/Classique/LotE4SuiteTest.php` — chaque point, joué par la vraie route (`POST /choix`,
   `se_deplacer`, `fouille`), refus nommés, et l'isolement (une quête RPG ou un donjon généré ne bougent pas).
+
+### Remarques de la partie d'essai, corrigées une à une (lot E4, 2026-11-28)
+
+Chaque point dit ce que le serveur décide et le payload qui le dit (`docs/verdict-lot-e4-2026-11-29.md`, section « Observations sans
+correctif »). Mode classique sauf mention ; les remarques 2, 4, 5 et 7 touchent aussi le RPG ou l'arène.
+
+- **1. `quete.sortie` dit la vérité** (`EtatGroupe::sortie()`, `Quete::sortieOuverte()`, `Quete::consigneDeSortie()`).
+  - `ouverte` (bool) : l'objectif est accompli (ou le donjon vidé) ET la sortie est là pour le groupe — ni cachée, ni
+    verrouillée, et en classique une case de sortie existe. Un verrou PAR HÉROS (`cle`, `condition`) ne se lit pas ici : il est
+    dans `verrou`.
+  - `type` (`escalier` | `porte` | null) et `lieu` (« l'escalier » | « la porte de sortie » | null) : PAR OÙ l'on quitte le
+    donjon. `null` quand la quête n'a aucune case de sortie visible (« passages » sans escalier, sortie cachée).
+  - `cachee` (bool) : la sortie n'existe pas encore pour le groupe (`cachee_jusqua`). Tant qu'elle est cachée, rien d'elle n'est
+    publié — ni lieu, ni verrou.
+  - `verrouillee` (bool) et `verrou` (`{type, libelle}` | null) : POURQUOI elle est fermée. Le libellé est une phrase décidée par
+    `Classique\VerrouDeSortie::libelle()` (« scellée : seule une note peut l'ouvrir », « fermée à clé : il faut « X »… »).
+  - `consigne` : « Objectif accompli : la porte de sortie est scellée : seule une note peut l'ouvrir. » ; « Objectif accompli : la
+    sortie reste à trouver. » ; `null` sans case de sortie (rien par où partir, rien à ordonner).
+  - `salle_depart_requise`, `rassemble`, `absents`, `consigne_extraction` : le RPG seulement. En classique, `Quete::sortieEnPersonne()`
+    vaut pour TOUTE la classique : « Rejoignez la salle de départ » n'y est plus jamais publié.
+  - `carte.escalier` n'est « la sortie » que si `quete.sortie.type == "escalier"` ; sinon c'est l'escalier d'ENTRÉE. La porte de
+    sortie est dans `carte.acces` (rôle `sortie` ou `entree_sortie`).
+  - Le harnais (`browser-shots/campagne/vue.py`) lit ces champs telle quelle : « ESCALIER d'ENTRÉE » quand la sortie est une
+    porte, « SORTIE : … — OUVERTE | VERROUILLÉE | pas encore ouverte », le verrou, la case de sortie.
+- **2. La liste des destinations** : aucun écart à état identique. `se_deplacer.parametres.destinations` et le résolveur passent par
+  `DeplacementHeros::destinations()` et `figureParmi()` : même grille, même budget. `DestinationsCouloirTest` le prouve case par
+  case, avant et après un pas réel. Une case qu'un agent croit « absente » après un pas vient d'une liste lue AVANT ce pas : le
+  brouillard des couloirs (`couloirs_vus`, `CouloirsVus::mettreAJour()`) grandit à chaque pas, et la liste se recalcule
+  (`GenererMenu::relancerApresResolution()`). Le menu n'est jamais servi périmé : `MenuCourant` le régénère.
+- **3. « Quitter le donjon — proposer au groupe »** n'est offert que si l'étape `vote_sortie` est OUVERTE au groupe
+  (`Groupe::etapeOuverte(EtapesCampagne::VOTE_SORTIE)`, le même prédicat que `VoteGroupe::lancerSortie()`, qui refuse déjà). En
+  classique on quitte EN PERSONNE, par une case de sortie : une quête « passages » sans escalier ni porte n'a donc pas ce vote. Sa
+  retraite reste `battre_en_retraite` (vote de retraite ouvert en classique). Le RPG ne change pas.
+- **4. Fracasser un meuble** (`detruire_mobilier_{index}`, règle dans `docs/regles/epreuves-et-attributs.md`) : seule une RÉUSSITE
+  (`ResultatJet::estReussi()`) fracasse ; un quasi-échec (`reussite_mixte`) est un ÉCHEC et le meuble tient. La réponse publie
+  désormais `detruit` (bool) à CHAQUE tentative (`false` quand le meuble tient). `succes` reste le nombre de crânes, comme pour
+  tout jet qui porte un `issue`. Le fil : « X — Fracasser : … : réussi | échoué » puis, sur réussite, « Le coffre vole en morceaux :
+  le passage est libre ». Le butin d'une pièce fouillable détruite (`butin`, la dernière fouille) se lit comme une fouille
+  (`JournalCombat::fouille()`).
+- **5. La clé de l'ouverture de round** : `resultat.captifs_repris` devient **`resultat.ouverture_de_tour`** (toutes les annonces
+  d'ouverture d'un round sans monstre : captif repris, rupture d'un sort, tour perdu, régénération…). Le fil la lit par
+  `JournalCombat::LISTES_PLATES`. **Héros ENDORMI** (`Endormi`) : `GET /menu` ne lui offre qu'une option, `attendre` « Dormir — passer
+  le tour » (`MenuMoteur::generer()`) ; le résolveur refuse toute autre option en 422, avant toute dépense
+  (`ResolveurTour::resoudre()`) ; sa réponse porte `resultat.type = "heros_endormi"`.
+- **6. Une note qui vise une porte DÉJÀ dans l'état voulu** : `ouvrir_porte` et `reveler_porte` publient `deja: true` et la porte
+  (`case: {x, y}`, `cote`) quand elle était déjà ouverte ou révélée ; pour la sortie, `porte: "sortie"` et `deja: true` sans case
+  (`NotesDeQuete::porteDejaLa()`). Le fil dit « La porte au sud de la case (3, 1) était déjà ouverte ». Le cas réussi ne change pas
+  (« Une porte s'ouvre d'elle-même »).
+- **7. Errant tiré mais non placé** (`errant_indisponible`) : la RAISON est publiée, `errant_raison` ∈ `figure_absente` (le tour
+  d'une figure posée : aucune en jeu), `bestiaire` (la quête n'a plus de figure à lâcher), `pas_de_case` (aucune case libre près du
+  fouilleur). La fouille et la note « errants » la disent (`JournalCombat::errantNonPlace()`), au lieu de « un bruit, puis plus
+  rien » ou de « aucun monstre errant ne rôde ».
+- **8. L'aperçu du constructeur** (`CarteConstruite::apercu()`, outil MCP `apercu`) : le départ se dit `escalier, coin (x, y), 2×2`,
+  `porte, intérieur (x, y), côté c` ou `salle, case de départ (x, y)` ; la case de départ d'une salle est marquée `<` ; le verrou
+  d'une sortie se dit après sa case ; une sortie cachée se dit « cachée jusqu'au drapeau « nom » » ; les cases de SALLE sont `.`,
+  celles de COULOIR `,`, la roche et les blocs `#`. La légende commence par ce lexique.
+- **9. La récompense en objet** (`recompense.objets`, `FinDeQueteConstruite`) : sans `chacun`, la pièce va au PREMIER héros de la
+  quête, dans l'ordre d'initiative, qui PEUT la porter (`Equipement::estAccessible()`, le même prédicat que l'équipement) ; sans un
+  seul, au premier — elle entre au sac, en dépassement au besoin, et ne se perd pas. `chacun: true` : tous, comme avant. L'annonce
+  `recompense_quete` porte le destinataire réel.
+- **10. Le sort grisé dit POURQUOI** : une entrée `lancer_sort` avec `disponible: false` porte `indisponible: {raison, libelle}`
+  (`MoteurSorts::raisonSortIndisponible()`) : `epuise` (déjà lancé ; en classique « un sort par quête », en RPG « redevient lançable
+  à la prochaine quête »), `oublie` (`OubliSorts`, cette quête), `deja_lance_ce_tour` (jamais deux fois au même tour). La manette
+  affiche le libellé (`ChoixListeSheet`) ; sans `indisponible`, le repli historique reste.
+
+Tests de ces remarques : `SortieDitLaVeriteTest`, `DestinationsCouloirTest`, `RecompenseObjetsTest`, `DestructionMobilierTest`
+(détruit, butin), `JournalCombatTest` (errant, deja, ouverture), `PortesVerrouilleesTest` (deja en jeu), `SortsTest` (raison,
+endormi), `ExtensionsLotE4Test` (vote de sortie), `CarteConstruiteTest` (apercu).
 
 ### Le catalogue des extensions (lot E3, 2026-11-28)
 

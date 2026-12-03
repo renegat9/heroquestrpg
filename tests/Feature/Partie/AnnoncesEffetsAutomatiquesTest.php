@@ -430,7 +430,8 @@ it('un type INCONNU n\'est jamais le silence : une ligne de repli le dit', funct
 
 it('CLÉS DE RÉSULTAT : toute liste d\'actions que le résolveur range est parcourue par le fil', function () {
     $source = (string) file_get_contents(base_path('app/Partie/ResolveurTour.php'));
-    preg_match_all("/\\\$(?:resultat|payload)\\['((?:tour_|coups_|captifs_|filets_|annonces_)[a-z_]+)'\\]\\s*=/", $source, $m);
+    // `ouverture_` : la liste d'ouverture de round (lot E4, remarque 5), qui a remplacé `captifs_repris`.
+    preg_match_all("/\\\$(?:resultat|payload)\\['((?:tour_|coups_|captifs_|ouverture_|filets_|annonces_)[a-z_]+)'\\]\\s*=/", $source, $m);
 
     $connues = [...JournalCombat::PHASES, ...JournalCombat::LISTES_PLATES];
 

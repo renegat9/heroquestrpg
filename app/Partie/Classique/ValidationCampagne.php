@@ -3778,8 +3778,11 @@ final class ValidationCampagne
             }
             $this->cles($coffre, $ici, ['salle'], self::CLES_COFFRE_PIEGE_OPTIONNELLES);
             $salle = $coffre['salle'] ?? null;
-            if (! is_string($salle) || ! in_array($salle, (array) ($quete['salles_ouvertes'] ?? []), true)) {
-                $this->refuser("$ici.salle", self::SALLE_INCONNUE, 'le coffre piégé doit être dans une salle ouverte de la quête');
+            // Une salle SPÉCIALE est toujours ouverte (`$this->ouvertes` la compte) : *Witch Lord* q. 2 C, « searches for treasure in
+            // this special room » — le coffre piégé d'une alcôve.
+            $ouverte = is_string($salle) && ($this->ouvertesFiables ? isset($this->ouvertes[$salle]) : in_array($salle, (array) ($quete['salles_ouvertes'] ?? []), true));
+            if (! is_string($salle) || ! $ouverte) {
+                $this->refuser("$ici.salle", self::SALLE_INCONNUE, 'le coffre piégé doit être dans une salle ouverte (ou spéciale) de la quête');
             } elseif (isset($salles[$salle])) {
                 $this->refuser("$ici.salle", self::VALEUR_INVALIDE, "la salle « $salle » a déjà son coffre piégé");
             }

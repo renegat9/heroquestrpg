@@ -1009,9 +1009,30 @@ class Quete extends Model
 
     public function sortieEnPersonne(): bool
     {
-        // La seconde moitié d'une quête double (lot K5p) se joue « en personne » sans case de sortie : ni sortie ni vote
-        // de sortie n'y sont offerts — on en repart par le passage.
-        return (bool) $this->groupe?->estClassique() && ($this->sortieDuDonjon()['cases'] !== [] || $this->estSecondeMoitie());
+        // TOUT le mode classique sort en personne (lot E4, remarque 1, 2026-11-29) : une sortie cachée, une seconde moitié de
+        // quête double (lot K5p, on en repart par le passage), une quête « passages » sans sortie n'ont pas pour autant la salle
+        // de départ à rejoindre. Le rassemblement est un mode RPG : l'appliquer à la classique publiait « Rejoignez la salle de
+        // départ » à des héros qui n'en partiront jamais ainsi. Ce sont les CASES de sortie qui décident qui peut partir
+        // (`peutSortirEnPersonne()`), jamais ce prédicat.
+        return (bool) $this->groupe?->estClassique();
+    }
+
+    /**
+     * LA SORTIE EST-ELLE OUVERTE AU GROUPE ? (lot E4, remarque 1, 2026-11-29) — `quete.sortie.ouverte`. Vrai quand l'objectif est
+     * accompli (ou le donjon vidé) ET que la sortie est là pour tous : ni cachée (son drapeau n'est pas posé), ni verrouillée
+     * (scellée, forcée au dé, ou à clé — un héros qui n'a pas la clé ne passe pas). Un verrou par héros (`condition`, `cle`) se
+     * dit dans `quete.sortie.verrou`, pas ici : `ouverte` ne ment donc pas sur une porte fermée.
+     */
+    public function sortieOuverte(): bool
+    {
+        // Une quête construite SANS case de sortie (« passages » sans escalier ni porte) n'a rien par où partir : jamais « ouverte ».
+        // La seconde moitié d'une quête double repart par son passage, sans case : elle est exclue de cette règle.
+        $sansCaseDeSortie = $this->estConstruite() && ! $this->estSecondeMoitie() && $this->sortieDuDonjon()['cases'] === [];
+
+        return $this->sortieDisponible()
+            && ! $sansCaseDeSortie
+            && ! $this->sortieCachee()
+            && app(\App\Partie\Classique\VerrouDeSortie::class)->verrou($this) === null;
     }
 
     /**
@@ -1114,6 +1135,17 @@ class Quete extends Model
             return null;
         }
 
+        // SORTIE CACHÉE (lot E1, « This exit door only appears once a hero has found … ») : rien à nommer, rien à franchir.
+        if ($this->sortieCachee()) {
+            return 'Objectif accompli : la sortie reste à trouver.';
+        }
+
+        // Quête SANS case de sortie (« passages » sans escalier ni porte) : rien par où partir, donc rien à ordonner. Dire
+        // « par l'escalier » à une quête qui n'en a pas serait un mensonge (lot E4, remarque 1).
+        if (! $this->estSecondeMoitie() && $this->sortieDuDonjon()['cases'] === []) {
+            return null;
+        }
+
         // Tant qu'une fausse porte de sortie reste inconnue, la consigne ne NOMME pas le lieu : dire « par l'escalier »
         // dénoncerait la porte comme fausse.
         $inconnue = collect($this->faussesSorties())->contains(fn (array $f) => empty($f['revelee']));
@@ -1123,6 +1155,14 @@ class Quete extends Model
             return $inconnue
                 ? 'Trouvez la sortie et quittez le donjon.'
                 : 'Trouvez '.$this->nomDeLaSortie().' et quittez le donjon.';
+        }
+
+        // VERROUILLÉE (lot E4, remarque 1) : la consigne dit POURQUOI on ne passe pas, au lieu d'ordonner de quitter une porte
+        // scellée. Un verrou par héros (clé, condition) se dit aussi : il ne se franchit pas sans le geste qu'il exige.
+        $verrou = $inconnue ? null : app(\App\Partie\Classique\VerrouDeSortie::class)->verrou($this);
+
+        if ($verrou !== null) {
+            return 'Objectif accompli : '.$this->nomDeLaSortie().' est '.\App\Partie\Classique\VerrouDeSortie::libelle($verrou).'.';
         }
 
         // Courte : l'en-tête de la table la coupait (vu à l'écran le 2026-11-14).

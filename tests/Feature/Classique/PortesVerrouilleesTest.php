@@ -342,3 +342,36 @@ it('EN JEU : la note de fouille de zone remplace ce que le jet aurait trouvé', 
     'note « rien »' => [[['effet' => 'texte', 'texte' => 'Rien qu\'une odeur de moisi.']], false],
     'note qui révèle la porte' => [[['effet' => 'reveler_porte', 'porte' => 2]], true],
 ]);
+
+it('EN JEU (lot E4, remarque 6) : une note qui ouvre une porte DÉJÀ ouverte publie la porte, son côté et « deja » — le fil ne dit pas qu\'elle s\'ouvre', function () {
+    $campagne = DocumentExemple::campagne();
+    // La porte 1 (3, 2) côté nord : fermée au départ ; la note A l'ouvre au 1er tour du MJ, la note B la trouve déjà ouverte au 2e.
+    $campagne['quetes'][0]['notes'] = [
+        ['repere' => 'A', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 1]],
+            'alors' => [['effet' => MotsClesQuete::OUVRIR_PORTE, 'porte' => 1]]],
+        ['repere' => 'B', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 2]],
+            'alors' => [['effet' => MotsClesQuete::OUVRIR_PORTE, 'porte' => 1]]],
+    ];
+    expect(app(ValidationCampagne::class)->valider($campagne))->toBe([]);
+    ['groupe' => $groupe, 'heros' => $heros] = partieVerrouillee($this, $campagne);
+
+    optionsPorteVerrouillee($this, $groupe, $heros);
+    $this->postJson("/api/groupes/{$groupe->identifiant}/choix", ['option_id' => 'attendre'])->assertAccepted();
+    optionsPorteVerrouillee($this, $groupe, $heros);
+    $this->postJson("/api/groupes/{$groupe->identifiant}/choix", ['option_id' => 'attendre'])->assertAccepted();
+
+    $notes = \App\Models\Evenement::where('groupe_id', $groupe->id)->get()
+        ->filter(fn ($e) => ($e->payload['type'] ?? null) === 'note_de_quete')->values();
+    expect($notes)->toHaveCount(2);
+
+    $premiere = $notes[0]->payload;
+    $seconde = $notes[1]->payload;
+
+    expect($premiere['effets'][0])->toBe(['effet' => 'ouvrir_porte', 'porte' => 1, 'ouverte' => true])
+        ->and($seconde['effets'][0])->toBe(['effet' => 'ouvrir_porte', 'porte' => 1, 'ouverte' => false, 'deja' => true,
+            'case' => ['x' => 3, 'y' => 1], 'cote' => 's']); // la porte est rangée sur l'arête de la case (3, 1), son bord sud
+
+    $fil = collect(app(\App\Partie\JournalCombat::class)->depuisResultat($seconde, 'Le maître du jeu'))->pluck('texte')->join(' | ');
+    expect($fil)->toContain('La porte au sud de la case (3, 1) était déjà ouverte')
+        ->and($fil)->not->toContain('s\'ouvre d\'elle-même');
+});

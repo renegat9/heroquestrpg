@@ -1413,6 +1413,15 @@ final class MenuMoteur
      */
     public function generer(Groupe $groupe, Personnage $personnage): array
     {
+        // ENDORMI (Sommeil de Dread, sort héros en tir ami) : son tour est SAUTÉ, et rien d'autre ne se joue. Le menu ne lui
+        // offre que cela — une seule option claire ; le résolveur (`ResolveurTour::resoudre()`) refuse le reste (lot E4, remarque 5).
+        if (app(\App\Partie\MoteurDread::class)->herosSousCondition($personnage, 'Endormi')) {
+            return [
+                'situation' => "{$personnage->nom} dort : son tour est sauté, à moins qu'une attaque ne le réveille.",
+                'options' => [['id' => 'attendre', 'libelle' => 'Dormir — passer le tour', 'type' => 'attente']],
+            ];
+        }
+
         $menu = $this->genererBrut($groupe, $personnage);
         $menu = $this->menuDeManoeuvre($groupe, $personnage, $menu);
 
@@ -3865,7 +3874,13 @@ final class MenuMoteur
             ];
         }
 
-        if (! $enArene && ! $parEscalier && ! $aJoue && $peutSortir && $surEscalier && ! $voteOuvert) {
+        // LE VOTE DE SORTIE n'a de sens que là où l'étape est OUVERTE au groupe (`EtapesCampagne::VOTE_SORTIE`, lu par le même
+        // prédicat que le résolveur, `VoteGroupe::lancerSortie()`). En classique il est FERMÉ : on quitte en personne, par une
+        // case de sortie (lot E4, remarque 3). Une quête « passages » (miroir) sans escalier ni porte n'a donc aucune sortie à
+        // proposer au groupe ; sa retraite reste `battre_en_retraite`, comme dans le livret.
+        $voteDeSortieOuvert = $quete->groupe !== null && $quete->groupe->etapeOuverte(\App\Partie\Arene\EtapesCampagne::VOTE_SORTIE);
+
+        if (! $enArene && ! $parEscalier && ! $aJoue && $peutSortir && $surEscalier && ! $voteOuvert && $voteDeSortieOuvert) {
             $options[] = [
                 'id' => 'quitter_donjon',
                 'libelle' => 'Quitter le donjon — proposer au groupe',

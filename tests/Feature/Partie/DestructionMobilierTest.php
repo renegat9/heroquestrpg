@@ -10,6 +10,7 @@ use App\Models\Mobilier;
 use App\Models\Quete;
 use App\Partie\EtatGroupe;
 use App\Partie\FabriqueGrille;
+use App\Partie\JournalCombat;
 use App\Partie\MenuMoteur;
 use App\Partie\MoteurMobilier;
 use App\Partie\ResolveurTour;
@@ -297,4 +298,67 @@ it('la difficulté publiée est PLAFONNÉE au meilleur Body du groupe', function
     // avec *Colosse*, descend quand le costaud s'en va), le figer dans le
     // catalogue le ferait mentir dès le niveau suivant.
     expect((int) Mobilier::where('nom', 'Trône')->value('difficulte_destruction'))->toBe(3);
+});
+
+// =====================================================================
+// LA DÉCISION PUBLIÉE (lot E4, remarque 4, 2026-11-29) : un quasi-échec
+// (`reussite_mixte`) est un ÉCHEC — `docs/regles/epreuves-et-attributs.md`, P4 —, et la réponse,
+// le fil et l'état doivent le DIRE tous les trois. Avant : `issue` et `succes: 1` (un nombre de
+// crânes lu comme un succès) sans aucun `detruit`, et une destruction réussie muette au fil.
+// =====================================================================
+
+/** Fracasse le meuble d'index 0 avec une difficulté donnée (la difficulté du menu, pas celle du helper). */
+function fracasserADifficulte(array $ctx, array $des, int $difficulte): array
+{
+    desFiges($des);
+
+    $option = [
+        'id' => 'detruire_mobilier_0',
+        'libelle' => "Fracasser : {$ctx['type']->nom} — jet de Body (difficulté {$difficulte})",
+        'type' => 'jet',
+        'jet' => ['attribut' => 'body', 'difficulte' => $difficulte],
+        'parametres' => ['mobilier' => 0, 'nom' => $ctx['type']->nom],
+    ];
+
+    return (new ReflectionMethod(ResolveurTour::class, 'resoudreJet'))->invoke(
+        app(ResolveurTour::class),
+        $ctx['groupe']->fresh(), $ctx['quete']->fresh()->load('carte'), $ctx['heros']->fresh(), $ctx['etatHeros']->fresh(),
+        $option, ['type' => 'personnage', 'id' => $ctx['heros']->id, 'nom' => $ctx['heros']->nom],
+    );
+}
+
+it('un quasi-échec ne fracasse rien, et la réponse le dit : issue reussite_mixte, detruit false', function () {
+    $ctx = queteAvecMeuble('Coffre', ['classe' => 'barbare']);
+
+    // Difficulté 2, UN crâne : raté de peu. Le meuble tient.
+    $payload = fracasserADifficulte($ctx, [1, ...array_fill(0, 19, 4)], 2);
+
+    expect($payload['issue'])->toBe('reussite_mixte')
+        ->and($payload['detruit'] ?? null)->toBeFalse()
+        ->and(MoteurMobilier::estDetruite($ctx['quete']->fresh()->carte->grille['mobilier'][0]))->toBeFalse();
+});
+
+it('une réussite fracasse le meuble, la réponse le dit (detruit true) et le fil l\'annonce', function () {
+    $ctx = queteAvecMeuble('Coffre', ['classe' => 'barbare']);
+
+    $payload = fracasserADifficulte($ctx, [1, ...array_fill(0, 19, 4)], 1);
+
+    expect($payload['issue'])->toBe('reussite')
+        ->and($payload['detruit'])->toBeTrue()
+        ->and(MoteurMobilier::estDetruite($ctx['quete']->fresh()->carte->grille['mobilier'][0]))->toBeTrue();
+
+    $fil = collect((new JournalCombat)->depuisResultat($payload, 'Albrecht'))->pluck('texte')->implode(' | ');
+    expect($fil)->toContain('vole en morceaux');
+});
+
+it('le butin d\'une pièce fouillable fracassée se dit au fil, comme une fouille (or, objet, rien)', function () {
+    $base = ['type' => 'jet', 'option_id' => 'detruire_mobilier_0', 'libelle' => 'Fracasser : Coffre — jet de Body (difficulté 1)',
+        'mobilier' => 'Coffre', 'difficulte' => 1, 'succes' => 1, 'issue' => 'reussite', 'detruit' => true];
+
+    $or = collect((new JournalCombat)->depuisResultat([...$base, 'butin' => ['issue' => 'tresor', 'or' => 15]], 'Albrecht'))->pluck('texte')->implode(' | ');
+    $rien = collect((new JournalCombat)->depuisResultat([...$base, 'butin' => ['issue' => 'rien']], 'Albrecht'))->pluck('texte')->implode(' | ');
+
+    expect($or)->toContain("déniche 15 pièces d'or")
+        ->and($rien)->toContain('fouille en vain')
+        ->and($rien)->toContain("Le coffre vole en morceaux");
 });

@@ -333,7 +333,7 @@ it('un donjon VIDÉ ne referme pas la quête tant que le loup n\'a pas repris sa
         ->assertStatus(202)
         ->json();
 
-    $actions = collect($reponse['resultat']['captifs_repris'] ?? [])
+    $actions = collect($reponse['resultat']['ouverture_de_tour'] ?? [])
         ->merge(loupActions($reponse))
         ->values()->all();
 

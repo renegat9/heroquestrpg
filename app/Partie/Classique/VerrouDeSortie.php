@@ -114,6 +114,25 @@ final class VerrouDeSortie
             'attribut' => $verrou['attribut'] ?? null, 'comparaison' => $verrou['comparaison'] ?? null];
     }
 
+    /**
+     * POURQUOI la porte de sortie est fermée, dit en une phrase DÉCIDÉE ici (lot E4, remarque 1, 2026-11-29) : le payload
+     * `quete.sortie.verrou.libelle` et la consigne du donjon la lisent telle quelle — la manette ne la recalcule pas.
+     *
+     * @param  array<string, mixed>  $verrou
+     */
+    public static function libelle(array $verrou): string
+    {
+        return match ($verrou['type'] ?? null) {
+            MoteurPortes::VERROU_NOTE => 'scellée : seule une note peut l\'ouvrir',
+            MoteurPortes::VERROU_CLE => ($nom = \App\Models\Objet::find((int) ($verrou['objet_id'] ?? 0))?->nom) !== null
+                ? "fermée à clé : il faut « {$nom} », portée par un héros"
+                : 'fermée à clé : il faut la clé, portée par un héros',
+            MoteurPortes::VERROU_PIERRE => 'bloquée par la pierre : deux crânes sur les dés d\'attaque la forcent (on peut réessayer)',
+            MoteurPortes::VERROU_CONDITION => 'franchissable au jet : chaque héros qui veut passer doit réussir un jet de dés',
+            default => 'verrouillée',
+        };
+    }
+
     /** Ouvre la sortie pour de bon (note `ouvrir_porte` sur `"sortie"`, porte de pierre forcée). Vrai si elle était fermée. */
     public function deverrouiller(Quete $quete): bool
     {

@@ -112,7 +112,7 @@ it('relève le héros à terre à l\'ouverture du round quand aucun monstre n\'e
     expect((int) $ctx['heros']->fresh()->pv_body)->toBe(1)
         ->and((bool) $ctx['etatHeros']->tombe)->toBeFalse();
 
-    $relevement = collect($reponse->json('resultat.captifs_repris'))->firstWhere('type', 'regain_corps');
+    $relevement = collect($reponse->json('resultat.ouverture_de_tour'))->firstWhere('type', 'regain_corps');
     expect($relevement)->not->toBeNull('le relèvement doit être ANNONCÉ dans la réponse')
         ->and($relevement['nom'])->toBe('Albrecht')
         ->and($relevement['pv_body'])->toBe(1);
@@ -147,7 +147,7 @@ it('ne relève PAS un héros tant qu\'un monstre ACTIF et RÉVÉLÉ est en jeu',
 
     expect((bool) $ctx['etatHeros']->fresh()->tombe)->toBeTrue()
         ->and((int) $ctx['heros']->fresh()->pv_body)->toBe(0)
-        ->and(collect($reponse->json('resultat.captifs_repris') ?? [])->firstWhere('type', 'regain_corps'))->toBeNull();
+        ->and(collect($reponse->json('resultat.ouverture_de_tour') ?? [])->firstWhere('type', 'regain_corps'))->toBeNull();
 });
 
 it('compte un monstre DORMANT derrière une porte close comme absent — la définition de la fin de combat', function () {

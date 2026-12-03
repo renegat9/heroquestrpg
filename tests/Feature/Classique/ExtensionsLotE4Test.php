@@ -652,3 +652,24 @@ it('le repaire des voleurs se valide : une salle ouverte qui se fouille, des obj
     'une case hors du plateau' => [['objets' => [['slug' => 'cle-de-cristal', 'x' => 99, 'y' => 4]]], [], 'hors_plateau'],
     'une liste vide' => [['objets' => []], [], 'valeur_invalide'],
 ]);
+
+it('quête « passages » sans escalier ni sortie : le vote « Quitter le donjon — proposer au groupe » n\'est pas offert en classique (lot E4, remarque 3)', function () {
+    $campagne = campagneE4([
+        'monstres' => [['slug' => 'squelette', 'x' => 10, 'y' => 5]],
+        'depart' => ['type' => 'salle', 'x' => 7, 'y' => 3],
+        'fin' => ['type' => 'passages', 'passage' => 0, 'libelle' => 'Passer le miroir.'],
+        'regles' => ['passages' => [['a' => ['x' => 6, 'y' => 5], 'b' => ['x' => 7, 'y' => 5], 'miroir' => true, 'si_porte' => 'charme-lunaire']]],
+    ]);
+    $partie = partieE4($this, $campagne, [['alice', 'Albrecht', 'barbare', []]]);
+    // Donjon vidé : l'anti-blocage libère « la sortie » — qui n'existe pas dans cette quête. Le menu du départ, lu tandis
+    // qu'un monstre vivait encore, est jeté : ce qui vient d'un vrai coup (`relancerApresResolution`), jamais d'un UPDATE nu.
+    $partie['quete']->instancesMonstres()->update(['etat' => 'vaincu']);
+    \Illuminate\Support\Facades\Cache::flush();
+
+    $ids = collect($this->getJson("/api/groupes/{$partie['code']}/menu")->assertOk()->json('menu.options'))->pluck('id');
+
+    expect($ids)->not->toContain('quitter_donjon');
+
+    // Le résolveur le refuse aussi : le menu n'offre pas ce que le résolveur écarterait.
+    $this->postJson("/api/groupes/{$partie['code']}/choix", ['option_id' => 'quitter_donjon'])->assertStatus(422);
+});
