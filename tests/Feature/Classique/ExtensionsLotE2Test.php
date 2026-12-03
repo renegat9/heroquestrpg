@@ -2279,6 +2279,9 @@ it('portails : franchir l\'arête arrête la marche, menu forcé 1-7, sortie sur
     $partie = partieE2($this, $campagne);
     $quete = $partie['quete'];
     $quete->etatsPersonnages()->update(['position_x' => 5, 'position_y' => 3]);
+    // Le brouillard suit la position comme après une résolution (lot E4, remarque 2, suite) : depuis (5, 3) la galerie se voit par
+    // la porte ouverte, donc le pas sur (6, 3) n'y découvre plus rien — la marche atteint l'arête du portail, comme le texte le dit.
+    app(\App\Partie\Classique\CouloirsVus::class)->mettreAJour($quete->refresh());
     \Illuminate\Support\Facades\Cache::forget(\App\Jobs\GenererMenu::cleDuHeros($partie['groupe'], $partie['heros']));
     $this->getJson("/api/groupes/{$partie['code']}/menu")->assertOk();
     $this->postJson("/api/groupes/{$partie['code']}/choix", ['option_id' => 'se_deplacer', 'parametres' => ['x' => 8, 'y' => 3]])->assertAccepted();

@@ -247,7 +247,11 @@ final class MotsClesQuete
 
     // ─── Effets (« alors ») ───────────────────────────────────────────────────────────────────────────────────────
 
-    /** E1 — lire un texte à la table. */
+    /**
+     * E1 — lire un texte à la table. `si_deja` (lot E4, remarque 6, suite, 2026-12-03) : la variante lue quand la note n'a
+     * changé AUCUNE de ses portes (« la porte était déjà ouverte ») ; sans elle, le texte d'auteur ne se lit pas. Ne se lit
+     * que dans une frame qui ouvre ou révèle une porte (`frameOuvreUnePorte()`), validation comprise.
+     */
     public const TEXTE = 'texte';
 
     /** E2 — donner de l'or au héros qui déclenche. */
@@ -506,13 +510,52 @@ final class MotsClesQuete
     /** Les effets qui en contiennent d'autres (`alors`, `issues[].alors`, `etapes[].alors`, `sinon`) : jamais imbriqués l'un dans l'autre. */
     public const EFFETS_COMPOSES = [self::OFFRE, self::JET, self::EN_ORDRE];
 
+    /** Les effets qui ouvrent ou révèlent une porte. Une note qui en joue un peut adapter son texte (`si_deja`). */
+    public const EFFETS_DE_PORTE = [self::OUVRIR_PORTE, self::REVELER_PORTE];
+
+    /**
+     * LA FRAME D'UNE NOTE : les effets qu'une même note joue, à toute profondeur (`jet`, `sinon`, `en_ordre`), SAUF ceux
+     * d'une offre, qui ont leur propre frame — jouée à son acceptation. Lit la DÉFINITION (`alors`, `issues[].alors`…) comme
+     * le RÉSULTAT joué (`effets`) : les deux s'imbriquent sous une clé de liste. Point de passage unique de ce « qui se joue
+     * ensemble » : la validation et le lecteur de notes s'y fient tous deux.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function effetsDeFrame(array $noeud): array
+    {
+        if (($noeud['effet'] ?? null) === self::OFFRE) {
+            return [];
+        }
+
+        $trouves = isset($noeud['effet']) ? [$noeud] : [];
+        foreach ($noeud as $valeur) {
+            if (is_array($valeur)) {
+                $trouves = [...$trouves, ...self::effetsDeFrame($valeur)];
+            }
+        }
+
+        return $trouves;
+    }
+
+    /** Une frame ouvre-t-elle ou révèle-t-elle une porte ? Si oui, son texte dépend de la porte (`si_deja`). */
+    public static function frameOuvreUnePorte(array $frame): bool
+    {
+        foreach (self::effetsDeFrame($frame) as $effet) {
+            if (in_array($effet['effet'], self::EFFETS_DE_PORTE, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Effet → ses paramètres (obligatoires, puis optionnels), et la méthode de `NotesDeQuete` qui le joue.
      *
      * @var array<string, array{parametres: list<string>, optionnels: list<string>, lecteur: string, libelle: string}>
      */
     public const EFFETS = [
-        self::TEXTE => ['parametres' => ['texte'], 'optionnels' => [], 'lecteur' => 'effetTexte', 'libelle' => 'lire un texte à la table'],
+        self::TEXTE => ['parametres' => ['texte'], 'optionnels' => ['si_deja'], 'lecteur' => 'effetTexte', 'libelle' => 'lire un texte à la table'],
         // `partage` (lot E1, 2026-11-22) : « Large amounts of gold should be divided among all surviving heroes » (F5815
         // p. 6, et la règle de plusieurs livrets) — `groupe` le partage, `par_heros` en donne autant à chacun.
         self::OR => ['parametres' => ['or'], 'optionnels' => ['partage'], 'lecteur' => 'effetOr', 'libelle' => 'donner de l\'or au héros'],

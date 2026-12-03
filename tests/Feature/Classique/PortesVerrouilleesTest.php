@@ -375,3 +375,109 @@ it('EN JEU (lot E4, remarque 6) : une note qui ouvre une porte DÉJÀ ouverte pu
     expect($fil)->toContain('La porte au sud de la case (3, 1) était déjà ouverte')
         ->and($fil)->not->toContain('s\'ouvre d\'elle-même');
 });
+
+/**
+ * Deux tours du maître du jeu sur la campagne donnée : les payloads des notes jouées, et les textes lus à la table
+ * (`narration`), dans l'ordre où ils sont arrivés. Pour la remarque 6 et sa suite (`si_deja`).
+ *
+ * @return array{notes: list<array<string, mixed>>, narrations: list<string>}
+ */
+function deuxToursDuMj(object $test, array $campagne): array
+{
+    ['groupe' => $groupe, 'heros' => $heros] = partieVerrouillee($test, $campagne);
+    optionsPorteVerrouillee($test, $groupe, $heros);
+    $test->postJson("/api/groupes/{$groupe->identifiant}/choix", ['option_id' => 'attendre'])->assertAccepted();
+    optionsPorteVerrouillee($test, $groupe, $heros);
+    $test->postJson("/api/groupes/{$groupe->identifiant}/choix", ['option_id' => 'attendre'])->assertAccepted();
+
+    $evenements = \App\Models\Evenement::where('groupe_id', $groupe->id)->orderBy('sequence')->get();
+
+    return [
+        'notes' => $evenements->filter(fn ($e) => ($e->payload['type'] ?? null) === 'note_de_quete')->map(fn ($e) => $e->payload)->values()->all(),
+        'narrations' => $evenements->filter(fn ($e) => $e->type === 'narration')->map(fn ($e) => (string) ($e->payload['texte'] ?? ''))->values()->all(),
+    ];
+}
+
+/** Le texte d'une note qui ne change aucune porte (lot E4, remarque 6, suite, 2026-12-03) : `si_deja` le remplace. */
+function noteSansPorteNouvelle(array $texte): array
+{
+    return [
+        ['repere' => 'A', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 1]],
+            'alors' => [['effet' => MotsClesQuete::OUVRIR_PORTE, 'porte' => 1]]],
+        ['repere' => 'B', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 2]],
+            'alors' => [$texte, ['effet' => MotsClesQuete::OUVRIR_PORTE, 'porte' => 1]]],
+    ];
+}
+
+it('EN JEU (lot E4, remarque 6, suite) : une note qui ne change aucune porte dit son texte ADAPTÉ (si_deja), jamais le texte d\'auteur', function () {
+    $campagne = DocumentExemple::campagne();
+    $campagne['quetes'][0]['notes'] = noteSansPorteNouvelle([
+        'effet' => MotsClesQuete::TEXTE, 'texte' => 'Le mur du sud pivote : un passage s\'ouvre.', 'si_deja' => 'La porte du nord est déjà ouverte.',
+    ]);
+    expect(app(ValidationCampagne::class)->valider($campagne))->toBe([]);
+
+    ['notes' => $notes, 'narrations' => $narrations] = deuxToursDuMj($this, $campagne);
+
+    expect($notes)->toHaveCount(2)
+        ->and($narrations)->toContain('La porte du nord est déjà ouverte.')
+        ->and($narrations)->not->toContain('Le mur du sud pivote : un passage s\'ouvre.')
+        ->and($notes[1]['effets'][0]['texte'])->toBe('La porte du nord est déjà ouverte.');
+
+    $fil = collect(app(\App\Partie\JournalCombat::class)->depuisResultat($notes[1], 'Le maître du jeu'))->pluck('texte')->join(' | ');
+    expect($fil)->toContain('était déjà ouverte')->not->toContain('s\'ouvre d\'elle-même');
+});
+
+it('EN JEU (lot E4, remarque 6, suite) : sans si_deja, une note qui ne change aucune porte ne dit pas son texte d\'auteur', function () {
+    $campagne = DocumentExemple::campagne();
+    $campagne['quetes'][0]['notes'] = noteSansPorteNouvelle([
+        'effet' => MotsClesQuete::TEXTE, 'texte' => 'Le mur du sud pivote : un passage s\'ouvre.',
+    ]);
+
+    ['notes' => $notes, 'narrations' => $narrations] = deuxToursDuMj($this, $campagne);
+
+    expect($narrations)->not->toContain('Le mur du sud pivote : un passage s\'ouvre.')
+        ->and($notes[1]['effets'][0]['texte'])->toBe('');
+    $fil = collect(app(\App\Partie\JournalCombat::class)->depuisResultat($notes[1], 'Le maître du jeu'))->pluck('texte')->join(' | ');
+    expect($fil)->toContain('était déjà ouverte');
+});
+
+it('EN JEU (lot E4, remarque 6, suite) : une note qui OUVRE la porte garde son texte d\'auteur, et ignore si_deja', function () {
+    $campagne = DocumentExemple::campagne();
+    // La note A (premier tour) ouvre la porte, et dit son texte d'auteur ; la note B, au second tour, ne fait que la trouver ouverte.
+    $campagne['quetes'][0]['notes'] = [
+        ['repere' => 'A', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 1]],
+            'alors' => [
+                ['effet' => MotsClesQuete::TEXTE, 'texte' => 'Le mur du sud pivote : un passage s\'ouvre.', 'si_deja' => 'La porte du nord est déjà ouverte.'],
+                ['effet' => MotsClesQuete::OUVRIR_PORTE, 'porte' => 1],
+            ]],
+        ['repere' => 'B', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 2]],
+            'alors' => [['effet' => MotsClesQuete::OUVRIR_PORTE, 'porte' => 1]]],
+    ];
+
+    ['narrations' => $narrations] = deuxToursDuMj($this, $campagne);
+
+    expect($narrations)->toContain('Le mur du sud pivote : un passage s\'ouvre.')
+        ->and($narrations)->not->toContain('La porte du nord est déjà ouverte.');
+});
+
+it('si_deja n\'est accepté que dans une note (ou une offre) qui ouvre ou révèle une porte, et jamais vide', function (array $alors, ?string $code, ?string $chemin) {
+    $refus = app(ValidationCampagne::class)->valider(campagneVerrouillee(['type' => 'note'], [
+        ['repere' => 'A', 'quand' => ['declencheur' => MotsClesQuete::TOUR_DU_MJ, 'cible' => ['tour' => 1]], 'alors' => $alors],
+    ]));
+
+    if ($code === null) {
+        expect($refus)->toBe([]);
+
+        return;
+    }
+    expect(collect($refus)->contains(fn (array $r) => $r['code'] === $code && $r['chemin'] === $chemin))
+        ->toBeTrue(json_encode($refus, JSON_UNESCAPED_UNICODE));
+})->with([
+    'avec une porte qui s\'ouvre' => [[['effet' => 'texte', 'texte' => 'Le mur pivote.', 'si_deja' => 'Il était ouvert.'], ['effet' => 'ouvrir_porte', 'porte' => 1]], null, null],
+    'avec une porte révélée, dans une issue de jet' => [[['effet' => 'jet', 'issues' => [['de' => 1, 'a' => 6, 'alors' => [
+        ['effet' => 'texte', 'texte' => 'Un mur.', 'si_deja' => 'Rien à voir.'], ['effet' => 'reveler_porte', 'porte' => 2]]]]]], null, null],
+    'sans porte dans la note' => [[['effet' => 'texte', 'texte' => 'Rien.', 'si_deja' => 'Rien non plus.']], ValidationCampagne::VALEUR_INVALIDE, 'quetes.0.notes.0.alors'],
+    'vide' => [[['effet' => 'texte', 'texte' => 'Le mur pivote.', 'si_deja' => ''], ['effet' => 'ouvrir_porte', 'porte' => 1]], ValidationCampagne::VALEUR_INVALIDE, 'quetes.0.notes.0.alors.0.si_deja'],
+    'non textuel' => [[['effet' => 'texte', 'texte' => 'Le mur pivote.', 'si_deja' => 3], ['effet' => 'ouvrir_porte', 'porte' => 1]], ValidationCampagne::TYPE_INVALIDE, 'quetes.0.notes.0.alors.0.si_deja'],
+    'dans une offre sans porte' => [[['effet' => 'offre', 'libelle' => 'Entrer.', 'alors' => [['effet' => 'texte', 'texte' => 'Oui.', 'si_deja' => 'Non.']]], ['effet' => 'ouvrir_porte', 'porte' => 1]], ValidationCampagne::VALEUR_INVALIDE, 'quetes.0.notes.0.alors.0.alors'],
+]);

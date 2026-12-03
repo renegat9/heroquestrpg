@@ -1158,7 +1158,7 @@ final class JournalCombat
             // annoncée deux fois, nommait le talent nulle part.
             // ⚠ Seuls les jets de TERRAIN se disent (Brasier, Rivière gelée) :
             // un dé lancé en marchant est un effet automatique.
-            'deplacement' => [...$this->jetsDeTerrain($a, $acteurNom), ...$this->piegesPressentis($a, $acteurNom)],
+            'deplacement' => [...$this->jetsDeTerrain($a, $acteurNom), ...$this->piegesPressentis($a, $acteurNom), ...$this->pauseRevelation($a, $acteurNom)],
             'terrain_monstre' => $this->terrainMonstre($a),
             // MARE (Jungles of Delthrak p. 4) : la fouille de trésor qui rend 1 PV
             // au lieu d'une carte — sans cette ligne, le soin serait muet.
@@ -1774,6 +1774,32 @@ final class JournalCombat
      * @param  array<string, mixed>  $a
      * @return list<array{texte: string, ton: string}>
      */
+    /**
+     * LA PAUSE À LA RÉVÉLATION (lot E4, remarque 2, suite, 2026-12-03) : le pas qui fait voir une zone neuve arrête la marche sur sa
+     * case. Le fil le dit — « X découvre … : il s'arrête pour regarder » —, sans quoi l'arrêt paraîtrait un bug. La décision est
+     * celle du serveur (`pause_revelation`), le fil ne la recalcule pas.
+     *
+     * @return list<array{texte: string, ton: string}>
+     */
+    private function pauseRevelation(array $a, string $acteurNom): array
+    {
+        $pause = $a['pause_revelation'] ?? null;
+        if (! is_array($pause)) {
+            return [];
+        }
+
+        $decouvert = [];
+        $nombreSalles = count((array) ($pause['salles'] ?? []));
+        if ($nombreSalles > 0) {
+            $decouvert[] = $nombreSalles === 1 ? 'une salle' : "{$nombreSalles} salles";
+        }
+        if ((int) ($pause['cases_couloir'] ?? 0) > 0) {
+            $decouvert[] = 'du couloir';
+        }
+
+        return [$this->info("{$acteurNom} découvre ".(implode(' et ', $decouvert) ?: 'du nouveau').' : il s\'arrête pour regarder')];
+    }
+
     private function typeNonAnnonce(array $a): array
     {
         $type = $a['type'] ?? null;

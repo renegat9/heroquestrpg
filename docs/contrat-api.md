@@ -8052,6 +8052,62 @@ Tests de ces remarques : `SortieDitLaVeriteTest`, `DestinationsCouloirTest`, `Re
 (détruit, butin), `JournalCombatTest` (errant, deja, ouverture), `PortesVerrouilleesTest` (deja en jeu), `SortsTest` (raison,
 endormi), `ExtensionsLotE4Test` (vote de sortie), `CarteConstruiteTest` (apercu).
 
+### Le texte adapté quand la porte était déjà là — `texte.si_deja` (lot E4, remarque 6, suite, 2026-12-03)
+
+Le verdict du lot E4 (remarque 6) disait « déjà ouverte » au fil, mais le texte d'auteur d'une note qui n'ouvrait rien (« le mur
+pivote ») s'affichait quand même. Règle, pour toute note, décidée par le serveur :
+
+- **`si_deja`** : clé FACULTATIVE de l'effet `texte` (`MotsClesQuete::EFFETS['texte']['optionnels']`). Chaîne non vide, sans longueur
+  maximale, comme `texte`. Elle remplace le texte d'auteur quand la note n'a changé AUCUNE de ses portes.
+- **La frame.** Les effets qu'une même note joue (`MotsClesQuete::effetsDeFrame()`) : ceux de `alors`, à toute profondeur (`jet`,
+  `sinon`, `en_ordre`), SAUF une offre, qui a sa frame à elle (jouée à son acceptation). Une frame qui ouvre ou révèle une porte
+  (`MotsClesQuete::EFFETS_DE_PORTE` : `ouvrir_porte`, `reveler_porte`) lit ses textes À LA FIN (`NotesDeQuete::direLesTextes()`) ; une
+  frame sans porte les lit sur le champ, comme avant.
+- **La décision.** Si TOUTES les portes jouées de la frame ont été sans effet (`ouverte` ou `revelee` faux, « deja »), chaque texte
+  se remplace par son `si_deja`, ou SE TAIT s'il n'en a pas — le fil garde alors la phrase du moteur (« La porte … était déjà
+  ouverte »). Une porte qui a bougé garde le texte d'auteur. Une frame sans porte jouée garde son texte.
+- **Le payload.** Dans `note_de_quete.effets[i]`, `texte` est le texte RETENU (vide quand il se tait) ; `si_deja` n'y figure pas. La
+  narration n'est journalisée et diffusée que pour ce texte retenu. Décision écrite : dans une frame qui ouvre une porte, le texte
+  passe APRÈS les effets de la frame (la porte, la salle révélée) — il attend de savoir si la porte a bougé.
+- **La validation** (`ValidationCampagne`) : `si_deja` vide ou non textuel est refusé (`VALEUR_INVALIDE`, `TYPE_INVALIDE`). Il est
+  refusé, chemin = la frame (`…notes.N.alors`, `…alors.k.alors` pour une offre), dans une frame qui n'ouvre ni ne révèle aucune porte :
+  une clé jamais lue serait décorative. La même règle s'applique à une liste d'effets de geste et de marqueur, jouées comme une note.
+- **Le constructeur** : l'éditeur de l'effet `texte` affiche « si la porte était déjà là » (`ConstructeurView.vue`, paramètres
+  optionnels) ; le guide le dit (`GuideConstructeurView.vue`, notes).
+
+Tests : `PortesVerrouilleesTest` (« remarque 6, suite » : adapté, sans `si_deja` qui se tait, porte qui bouge, validation par frame).
+
+### La pause à la révélation d'une zone — `pause_revelation` (lot E4, remarque 2, suite, 2026-12-03)
+
+Le verdict (remarque 2) : la liste des destinations lue avant un pas paraissait incomplète, parce qu'un pas qui fait voir un couloir
+neuf ne s'arrêtait nulle part. Règle, décidée par le serveur, pour toute carte (classique : `couloirs_vus` ; RPG et arène : aucun cas,
+voir plus bas) :
+
+- **Ce qui est « neuf ».** Un pas (une case du trajet, l'arrivée EXCLUE) est une pause si, depuis cette case, on voit (`Grille::ligneDeVue()`)
+  (a) une case de couloir pas encore vue, ou (b) une salle non découverte que la vue atteint par une porte OUVERTE AU DÉPART.
+  Une salle entrée à pied n'a pas de cas en jeu : une salle non découverte est un obstacle de la grille de déplacement
+  (`DeplacementHeros::casesInconnues()`), et la salle s'ouvre à l'arrivée (`decouvrirSalle()`).
+- **Un seul point de passage.** `CouloirsVus::nouveautesDepuis(quete, x, y)` est LE calcul (lecture seule) ; `premierPasRevelant(quete,
+  chemin)` le lit pas à pas et rend le premier rang ; `CouloirsVus::mettreAJour()` écrit ce même calcul après la résolution.
+- **Le résolveur.** La pause tronque le trajet AVANT toute autre troncature (racines, glace, chausse-trappes, pont, glissade, labyrinthe,
+  pièges) : un piège plus loin ne part pas, aucun dé ne se lance pour une case que le héros n'atteindra pas. `$x`/`$y` sont recalés sur
+  la case de la pause, comme pour un autre arrêt (pas de téléportation).
+- **La décision publiée.** `se_deplacer` → le résultat porte `pause_revelation: {x, y, salles, cases_couloir}` (`salles` : index des
+  salles révélées par la vue, `cases_couloir` : nombre de cases de couloir neuves) SEULEMENT si le héros s'arrête réellement sur la case
+  (aucun autre arrêt plus tôt), que la marche reste ouverte (`a_deplace` faux, `deplacement_restant` > 0) et que la case n'est pas
+  l'arrivée demandée. `vers` = la case de la pause ; `deplacement_restant` = les points GARDÉS (le même calcul que tout pas). Le tour
+  ne se clôt pas.
+- **Le menu.** L'option `se_deplacer` s'intitule « Continuer à se déplacer » dès que `deplacement_restant` est posé (règle existante), et
+  ses `destinations` sont RECALCULÉES sur le nouvel état : une case vue par le pas devient une destination, « continuer » est accepté.
+- **Le fil.** `JournalCombat::pauseRevelation()` : « X découvre du couloir : il s'arrête pour regarder » (« une salle », « N salles », ou
+  les deux liés par « et »). La carte (`/etat`) montre ce que `mettreAJour()` a vu après le pas.
+- **RPG et arène.** Aucun cas en jeu : le brouillard RPG ne grandit pas en marchant (pas de `couloirs_vus` ; les salles se révèlent par une
+  entrée ou une ouverture de porte, et une salle inconnue est un obstacle). `premierPasRevelant()` rend `null` hors d'une quête construite :
+  le mode RPG et l'arène ne changent pas.
+
+Tests : `DestinationsCouloirTest` (« remarque 2, suite » : la pause avec points gardés, liste recalculée, « continuer » accepté et fil ;
+un pas qui ne voit rien de neuf ne s'arrête pas ; la pause qui arrête AVANT un piège caché plus loin, lequel ne part pas).
+
 ### Le catalogue des extensions (lot E3, 2026-11-28)
 
 Aucune forme de payload ne change : `GET /constructeur/catalogues` (et l'outil MCP `catalogues`) publie des slugs de plus.

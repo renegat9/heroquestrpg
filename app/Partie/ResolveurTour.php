@@ -1380,6 +1380,19 @@ final class ResolveurTour
             ]);
         }
 
+        // LA PAUSE À LA RÉVÉLATION (lot E4, remarque 2, suite, 2026-12-03) : le premier pas qui fait voir une zone neuve — un couloir
+        // (`couloirs_vus`), une salle que la vue atteint par une porte ouverte au départ — arrête la marche sur sa case. C'est une
+        // troncature de plus du MÊME trajet, posée AVANT toutes les autres : un piège, un pont ou un chausse-trappe plus loin ne
+        // partent pas, et aucun dé ne se lance pour une case que le héros n'atteindra pas. Décidée par `premierPasRevelant()`,
+        // le calcul que la révélation écrit ensuite — jamais un second.
+        $zoneNeuve = app(\App\Partie\Classique\CouloirsVus::class)->premierPasRevelant($quete, $chemin);
+
+        if ($zoneNeuve !== null) {
+            $chemin = array_slice($chemin, 0, $zoneNeuve['rang'] + 1);
+            $x = $zoneNeuve['x'];
+            $y = $zoneNeuve['y'];
+        }
+
         // Contrôle du chemin (chemin BFS, arrivée incluse) :
         //  - piège caché TRAVERSÉ → déclenchement immédiat ; une fosse (ou un
         //    héros tombé) arrête DUREMENT le déplacement (doc 10 §5) ;
@@ -1626,6 +1639,12 @@ final class ResolveurTour
         $restantApres = ($arretDur || $passage !== null || $arretSol || $glissade !== null || $labyrinthe !== null || $arretChausseTrappes) ? 0 : max(0, $restant + $gainParcouru - $couteParcouru);
         $mouvementFini = $arretDur || $restantApres <= 0 || $arretSol;
 
+        // LA PAUSE, publiée comme une décision (remarque 2, suite) : le héros s'arrête SUR la case qui découvre, et sa marche reste
+        // ouverte — points gardés, le tour aussi. Une autre raison d'arrêt à la même case (piège dur, sol meuble…) la clôt : alors
+        // le fil dit cette raison, et la révélation se lit sur la carte.
+        $pause = $zoneNeuve !== null && (int) $arrivee['x'] === $zoneNeuve['x'] && (int) $arrivee['y'] === $zoneNeuve['y']
+            && ! $mouvementFini && $restantApres > 0;
+
         $etat->update([
             'position_x' => $arrivee['x'],
             'position_y' => $arrivee['y'],
@@ -1689,6 +1708,17 @@ final class ResolveurTour
 
         if ($franchi !== []) {
             $payload['franchit'] = $franchi;
+        }
+
+        // LA PAUSE À LA RÉVÉLATION (lot E4, remarque 2, suite) : publiée, pour que le fil dise POURQUOI le héros s'arrête — et que
+        // l'arrêt ne paraisse pas un bug. La marche reste ouverte : `deplacement_restant` la dit déjà.
+        if ($pause) {
+            $payload['pause_revelation'] = [
+                'x' => $zoneNeuve['x'],
+                'y' => $zoneNeuve['y'],
+                'salles' => $zoneNeuve['salles'],
+                'cases_couloir' => $zoneNeuve['cases_couloir'],
+            ];
         }
 
         // GLACE GLISSANTE / GLISSIÈRE DE GLACE — annonce ET dégâts. Un effet

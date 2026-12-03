@@ -6,6 +6,7 @@ namespace App\Partie\Classique;
 
 use App\Models\Quete;
 use App\Partie\FabriqueGrille;
+use App\Partie\Grille;
 use App\Partie\Salles;
 
 /**
@@ -38,66 +39,114 @@ final class CouloirsVus
 
         $vus = $this->vus($quete) ?? [];
         $avant = count($vus);
-        $grilleCarte = (array) $quete->carte->grille;
-        $cases = (array) ($grilleCarte['cases'] ?? []);
-        $salles = (array) ($grilleCarte['salles'] ?? []);
         $heros = $quete->etatsPersonnages()->whereNotNull('position_x')->get(['position_x', 'position_y']);
+        $grille = $heros->isNotEmpty() ? FabriqueGrille::pour($quete) : null;
 
-        if ($heros->isNotEmpty()) {
-            $grille = FabriqueGrille::pour($quete);
-            foreach ($cases as $y => $ligne) {
-                foreach ((array) $ligne as $x => $case) {
-                    $cle = "{$x},{$y}";
-                    if ($case === 'm' || isset($vus[$cle]) || Salles::indexDe($salles, (int) $x, (int) $y) !== null) {
-                        continue;
-                    }
-                    foreach ($heros as $h) {
-                        if ($grille->ligneDeVue((int) $h->position_x, (int) $h->position_y, (int) $x, (int) $y)) {
-                            $vus[$cle] = true;
-                            break;
-                        }
-                    }
-                }
+        $salles = [];
+        foreach ($heros as $h) {
+            $neuf = $this->nouveautesDepuis($quete, (int) $h->position_x, (int) $h->position_y, $grille);
+            foreach ($neuf['cases'] as $cle) {
+                $vus[$cle] = true;
             }
+            array_push($salles, ...$neuf['salles']);
         }
 
         if (count($vus) !== $avant || $quete->couloirs_vus === null) {
             $quete->update(['couloirs_vus' => array_keys($vus)]);
         }
 
-        $this->revelerDerriereLesPortesOuvertes($quete, $heros);
+        // PORTE OUVERTE AU DÉPART (lot E1) : une salle se révèle quand un héros VOIT une case de l'autre côté de la porte — par
+        // `ResolveurTour::revelerSalleEn()`, comme une ouverture. Le même calcul que la pause (`nouveautesDepuis()`).
+        foreach ($salles as $salle) {
+            app(\App\Partie\ResolveurTour::class)->revelerSalleEn($quete->fresh(), $salle['x'], $salle['y']);
+        }
     }
 
     /**
-     * PORTE OUVERTE AU DÉPART (lot E1) : « the monsters activate when the highlighted door enters a hero's line of sight »
-     * (F9907 q. 3). Personne ne l'ouvre, donc rien ne révèle sa salle à l'ouverture : elle se révèle quand un héros VOIT une
-     * case de l'autre côté de la porte — par `ResolveurTour::revelerSalleEn()`, comme une ouverture.
+     * CE QU'UNE CASE, VUE DE LÀ, AJOUTE AU BROUILLARD (lot E4, remarque 2, suite, 2026-12-03). Lecture seule : c'est LE calcul
+     * que `mettreAJour()` écrit, appliqué à UNE case. La pause d'un pas (`premierPasRevelant()`) le lit avant d'écrire quoi que
+     * ce soit — un seul point de passage, jamais deux calculs qui pourraient diverger.
      *
-     * @param  \Illuminate\Support\Collection<int, \App\Models\EtatPersonnageQuete>  $heros
+     * - `cases` : les cases « x,y » de couloir qu'on voit d'ici et qu'aucun héros n'a encore vues ;
+     * - `salles` : les salles non découvertes que la vue atteint d'ici par une porte OUVERTE AU DÉPART — `salle` (index),
+     *   et la case `x`, `y` de la salle qui se voit (`ResolveurTour::revelerSalleEn()` la prend pour la révéler).
+     *
+     * @param  ?Grille  $grille  la grille de la carte (`FabriqueGrille::pour()`), à passer quand l'appelant en boucle
+     * @return array{cases: list<string>, salles: list<array{salle: int, x: int, y: int}>}
      */
-    private function revelerDerriereLesPortesOuvertes(Quete $quete, $heros): void
+    public function nouveautesDepuis(Quete $quete, int $x, int $y, ?Grille $grille = null): array
     {
-        $grilleCarte = (array) $quete->carte->grille;
-        $salles = (array) ($grilleCarte['salles'] ?? []);
-        $portes = array_filter((array) ($grilleCarte['portes'] ?? []), fn ($p) => ! empty($p['ouverte_au_depart']));
-        if ($portes === [] || $heros->isEmpty()) {
-            return;
+        $rien = ['cases' => [], 'salles' => []];
+        if (! $quete->estConstruite() || $quete->carte === null) {
+            return $rien;
         }
-        $grille = null;
-        foreach ($portes as $porte) {
-            foreach ([['x' => (int) $porte['x'], 'y' => (int) $porte['y']], CarteConstruite::caseDehors($porte)] as $c) {
-                $salle = Salles::indexDe($salles, $c['x'], $c['y']);
-                if ($salle === null || in_array($salle, $quete->fresh()->sallesDecouvertes(), true)) {
+
+        $vus = $this->vus($quete) ?? [];
+        $grilleCarte = (array) $quete->carte->grille;
+        $cases = (array) ($grilleCarte['cases'] ?? []);
+        $salles = (array) ($grilleCarte['salles'] ?? []);
+        $grille ??= FabriqueGrille::pour($quete);
+
+        $cases_neuves = [];
+        foreach ($cases as $cy => $ligne) {
+            foreach ((array) $ligne as $cx => $case) {
+                $cle = "{$cx},{$cy}";
+                if ($case === 'm' || isset($vus[$cle]) || Salles::indexDe($salles, (int) $cx, (int) $cy) !== null) {
                     continue;
                 }
-                $grille ??= FabriqueGrille::pour($quete);
-                foreach ($heros as $h) {
-                    if ($grille->ligneDeVue((int) $h->position_x, (int) $h->position_y, $c['x'], $c['y'])) {
-                        app(\App\Partie\ResolveurTour::class)->revelerSalleEn($quete->fresh(), $c['x'], $c['y']);
-                        break;
-                    }
+                if ($grille->ligneDeVue($x, $y, (int) $cx, (int) $cy)) {
+                    $cases_neuves[] = $cle;
                 }
             }
         }
+
+        $decouvertes = $quete->sallesDecouvertes();
+        $portes = array_filter((array) ($grilleCarte['portes'] ?? []), fn ($p) => ! empty($p['ouverte_au_depart']));
+        $salles_neuves = [];
+        foreach ($portes as $porte) {
+            foreach ([['x' => (int) $porte['x'], 'y' => (int) $porte['y']], CarteConstruite::caseDehors($porte)] as $c) {
+                $salle = Salles::indexDe($salles, $c['x'], $c['y']);
+                if ($salle === null || in_array($salle, $decouvertes, true)) {
+                    continue;
+                }
+                if ($grille->ligneDeVue($x, $y, $c['x'], $c['y'])) {
+                    $salles_neuves[$salle] = ['salle' => $salle, 'x' => $c['x'], 'y' => $c['y']];
+                }
+            }
+        }
+
+        return ['cases' => $cases_neuves, 'salles' => array_values($salles_neuves)];
+    }
+
+    /**
+     * LA PAUSE À LA RÉVÉLATION (lot E4, remarque 2, suite, 2026-12-03) : le PREMIER pas du trajet qui fait voir une zone neuve —
+     * un couloir, ou une salle que la vue atteint par une porte ouverte au départ. Rend son rang dans le trajet, et ce qu'il
+     * découvre. `null` si aucun pas ne découvre rien, ou si la zone neuve n'arrive qu'à l'arrivée : celle-ci n'est pas une pause,
+     * le héros s'y arrête de toute façon. Lecture seule : rien n'est écrit ici.
+     *
+     * @param  list<array{x: int, y: int}>  $chemin  les cases du trajet, arrivée incluse
+     * @return array{rang: int, x: int, y: int, cases_couloir: int, salles: list<int>}|null
+     */
+    public function premierPasRevelant(Quete $quete, array $chemin): ?array
+    {
+        if (! $quete->estConstruite() || $quete->carte === null || count($chemin) < 2) {
+            return null;
+        }
+
+        $grille = FabriqueGrille::pour($quete);
+        foreach (array_slice($chemin, 0, -1) as $rang => $case) {
+            $neuf = $this->nouveautesDepuis($quete, (int) $case['x'], (int) $case['y'], $grille);
+            if ($neuf['cases'] !== [] || $neuf['salles'] !== []) {
+                return [
+                    'rang' => $rang,
+                    'x' => (int) $case['x'],
+                    'y' => (int) $case['y'],
+                    'cases_couloir' => count($neuf['cases']),
+                    'salles' => array_column($neuf['salles'], 'salle'),
+                ];
+            }
+        }
+
+        return null;
     }
 }

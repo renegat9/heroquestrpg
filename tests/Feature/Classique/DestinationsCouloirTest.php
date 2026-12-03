@@ -10,6 +10,7 @@ use App\Models\Personnage;
 use App\Models\Quete;
 use App\Partie\Classique\CampagnesConstruites;
 use App\Partie\Classique\CouloirsVus;
+use App\Partie\JournalCombat;
 use App\Partie\MoteurPortes;
 use Database\Seeders\ClasseHerosSeeder;
 use Database\Seeders\MobilierSeeder;
@@ -35,9 +36,9 @@ beforeEach(function () {
 });
 
 /** Une partie de la première quête, la porte nord de `entree` ouverte, les monstres tombés. @return array{code: string, alice: \App\Auth\JoueurAuthentifiable, groupe: Groupe, quete: Quete, etat: EtatPersonnageQuete} */
-function partieCouloir(object $test): array
+function partieCouloir(object $test, ?array $campagne = null): array
 {
-    app(CampagnesConstruites::class)->enregistrer(DocumentExemple::campagne());
+    app(CampagnesConstruites::class)->enregistrer($campagne ?? DocumentExemple::campagne());
     $alice = connecterJoueur('alice');
     $heros = Personnage::create([
         'joueur_id' => $alice->id, 'nom' => 'Albrecht', 'classe' => 'barbare', 'niveau' => 1,
@@ -125,4 +126,102 @@ it('après un pas réel, aucune case hors de la liste publiée n\'est acceptée 
     }
 
     expect($acceptees)->toBe([]);
+});
+
+/*
+ * LA PAUSE À LA RÉVÉLATION (lot E4, remarque 2, suite, 2026-12-03). Le pas qui fait voir un couloir neuf arrête la marche sur
+ * sa case : le trajet est tronqué comme par un piège, les points restants sont gardés, la liste est recalculée, « continuer »
+ * est accepté. Un pas qui ne voit rien de neuf ne s'arrête pas. Plateau : `DocumentExemple`, la porte nord de `entree` ouverte.
+ */
+
+/** Le héros posé sur (x, y), le brouillard établi depuis cette case — comme après une résolution (`CouloirsVus`). */
+function poseDepuisCase(EtatPersonnageQuete $etat, Quete $quete, int $x, int $y): void
+{
+    EtatPersonnageQuete::whereKey($etat->id)->update([
+        'position_x' => $x, 'position_y' => $y, 'deplacement_restant' => null, 'deplacement_tour' => null,
+        'detail_deplacement_tour' => null, 'a_deplace' => false, 'a_joue' => false, 'a_agi' => false, 'tombe' => false,
+    ]);
+    app(CouloirsVus::class)->mettreAJour($quete->refresh());
+}
+
+/** Le menu du héros, rafraîchi : ses options, et les cases qu'il publie pour se déplacer (« x,y »). */
+function menuDuHeros(object $test, object $alice, string $code, Groupe $groupe): array
+{
+    Cache::forget(GenererMenu::cleMenu($groupe->id, $alice->id));
+    $options = $test->actingAs($alice, 'joueur')->getJson("/api/groupes/{$code}/menu")->assertOk()->json('menu.options');
+
+    return [
+        'options' => $options,
+        'cases' => collect(collect($options)->firstWhere('id', 'se_deplacer')['parametres']['destinations'] ?? [])
+            ->map(fn ($d) => "{$d['x']},{$d['y']}")->all(),
+    ];
+}
+
+it('EN JEU (lot E4, remarque 2, suite) : le pas qui fait voir un couloir arrête la marche sur sa case ; les points restent, la liste est recalculée, « continuer » est accepté', function () {
+    desFiges(array_fill(0, 60, 6)); // deux dés rouges : 12 points de déplacement
+    ['code' => $code, 'alice' => $alice, 'groupe' => $groupe, 'quete' => $quete, 'etat' => $etat] = partieCouloir($this);
+    poseDepuisCase($etat, $quete, 3, 2); // dans l'entrée, sous la porte nord : seul ce qui se voit d'ici est connu
+
+    $avant = menuDuHeros($this, $alice, $code, $groupe);
+    expect($avant['cases'])->toContain('3,0')->not->toContain('7,0');
+    $portee = collect($avant['options'])->firstWhere('id', 'se_deplacer')['parametres']['portee'];
+
+    // Le trajet passe par (3, 1), le premier pas qui découvre le couloir : la marche s'y arrête.
+    $resultat = $this->actingAs($alice, 'joueur')->postJson("/api/groupes/{$code}/choix", [
+        'option_id' => 'se_deplacer', 'parametres' => ['x' => 3, 'y' => 0],
+    ])->assertStatus(202)->json('resultat');
+
+    expect($resultat['vers'])->toBe(['x' => 3, 'y' => 1])
+        ->and($resultat['pause_revelation'])->toMatchArray(['x' => 3, 'y' => 1])
+        ->and($resultat['pause_revelation']['cases_couloir'])->toBeGreaterThan(0)
+        ->and($resultat['deplacement_restant'])->toBe($portee - 1);
+    $etat->refresh();
+    expect([$etat->position_x, $etat->position_y, $etat->deplacement_restant, (bool) $etat->a_deplace])->toBe([3, 1, $portee - 1, false]);
+
+    $fil = collect(app(JournalCombat::class)->depuisResultat($resultat, 'Albrecht'))->pluck('texte')->join(' | ');
+    expect($fil)->toContain('découvre du couloir')->toContain("s'arrête pour regarder");
+
+    // La liste est recalculée sur le nouvel état : (7, 0) est vue maintenant, et le menu propose « Continuer ».
+    $apres = menuDuHeros($this, $alice, $code, $groupe);
+    expect($apres['cases'])->toContain('7,0');
+    expect(collect($apres['options'])->firstWhere('id', 'se_deplacer')['libelle'])->toBe('Continuer à se déplacer');
+
+    $this->actingAs($alice, 'joueur')->postJson("/api/groupes/{$code}/choix", [
+        'option_id' => 'se_deplacer', 'parametres' => ['x' => 7, 'y' => 0],
+    ])->assertStatus(202);
+    $etat->refresh();
+    expect([$etat->position_x, $etat->position_y])->toBe([7, 0]);
+});
+
+it('un pas qui ne fait voir aucun couloir neuf ne s\'arrête pas : le couloir déjà vu se traverse d\'un trait', function () {
+    desFiges(array_fill(0, 60, 6));
+    ['code' => $code, 'alice' => $alice, 'groupe' => $groupe, 'quete' => $quete, 'etat' => $etat] = partieCouloir($this);
+    poseDepuisCase($etat, $quete, 3, 1); // tout le nord est vu d'ici
+    $portee = collect(menuDuHeros($this, $alice, $code, $groupe)['options'])->firstWhere('id', 'se_deplacer')['parametres']['portee'];
+
+    $resultat = $this->actingAs($alice, 'joueur')->postJson("/api/groupes/{$code}/choix", [
+        'option_id' => 'se_deplacer', 'parametres' => ['x' => 6, 'y' => 1],
+    ])->assertStatus(202)->json('resultat');
+
+    expect($resultat)->not->toHaveKey('pause_revelation')
+        ->and($resultat['vers'])->toBe(['x' => 6, 'y' => 1])
+        ->and($resultat['deplacement_restant'])->toBe($portee - 3);
+});
+
+it('un trajet que la pause arrête AVANT un piège plus loin : le piège ne part pas', function () {
+    desFiges(array_fill(0, 60, 6));
+    $campagne = DocumentExemple::campagne();
+    $campagne['quetes'][0]['pieges'][] = ['slug' => 'fosse', 'x' => 3, 'y' => 0]; // caché, sur la seule suite du trajet
+    ['code' => $code, 'alice' => $alice, 'quete' => $quete, 'etat' => $etat] = partieCouloir($this, $campagne);
+    poseDepuisCase($etat, $quete, 3, 2);
+
+    $resultat = $this->actingAs($alice, 'joueur')->postJson("/api/groupes/{$code}/choix", [
+        'option_id' => 'se_deplacer', 'parametres' => ['x' => 3, 'y' => 0],
+    ])->assertStatus(202)->json('resultat');
+
+    expect($resultat['vers'])->toBe(['x' => 3, 'y' => 1])
+        ->and($resultat['pause_revelation']['x'])->toBe(3)
+        ->and($resultat['pieges_declenches'])->toBe([]);
+    $piege = collect($quete->fresh()->carte->grille['pieges'])->first(fn ($p) => (int) $p['x'] === 3 && (int) $p['y'] === 0);
+    expect($piege['etat'] ?? null)->toBe('cache');
 });

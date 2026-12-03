@@ -2644,6 +2644,11 @@ const libelleMonstre = (m, i) => `monstre ${i} — ${nomDe('monstres', m.slug)} 
                                             <textarea :value="effet.sinon ? JSON.stringify(effet.sinon, null, 1) : ''" rows="2" class="cst-input cst-large" placeholder='[{"effet": "or", "or": 500}]'
                                                 @change="$event.target.value.trim() ? changerJsonEffets(effet, 'sinon', $event.target.value) : delete effet.sinon" />
                                         </label>
+                                        <!-- Lot E4, remarque 6 (suite) : la variante du texte, lue quand la note n'a changé aucune porte. Vide = retirée : le texte d'auteur ne se lit pas. -->
+                                        <label v-else-if="p === 'si_deja'" class="cst-large">si la porte était déjà là (remplace le texte, sinon rien ne se lit)
+                                            <textarea :value="effet.si_deja ?? ''" rows="2" class="cst-input cst-large" placeholder="La porte était déjà ouverte."
+                                                @change="$event.target.value.trim() ? (effet.si_deja = $event.target.value) : delete effet.si_deja" />
+                                        </label>
                                         <!-- Lot E1 : « divided among all surviving heroes » — l'or d'une note partagé, ou autant à chacun. -->
                                         <select v-else-if="p === 'partage'" :value="effet.partage ?? ''" class="cst-input" title="À qui va l'or"
                                             @change="$event.target.value ? (effet.partage = $event.target.value) : delete effet.partage">

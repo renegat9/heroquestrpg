@@ -338,10 +338,29 @@ final class NotesDeQuete
     /** Le repère de la note en train de se jouer — lu par `effetOffre()`, qui garde la trace de qui l'a déclarée. */
     private string $repereEnCours = '';
 
+    /** Vrai pendant qu'une frame qui ouvre une porte se joue : ses textes attendent la fin de la frame (`direLesTextes()`). */
+    private bool $differerTextes = false;
+
     private function jouer(Quete $quete, array $note, string $declencheur, ?Personnage $heros): array
     {
         $this->repereEnCours = (string) ($note['repere'] ?? '');
-        $effets = $this->jouerSousEffets($quete, (array) ($note['alors'] ?? []), $heros);
+
+        // REMARQUE 6, SUITE (lot E4, 2026-12-03) : une note qui ouvre ou révèle une porte ne lit son texte qu'À LA FIN, quand on
+        // sait si la porte a bougé. Les autres notes lisent leur texte sur le champ, comme avant. Une note se joue dans une
+        // note (`signaler()` en cascade) : le drapeau est sauvegardé et rendu, pour ne jamais changer celui de la note externe.
+        $alors = (array) ($note['alors'] ?? []);
+        $differer = MotsClesQuete::frameOuvreUnePorte($alors);
+        $precedent = $this->differerTextes;
+        $this->differerTextes = $differer;
+        try {
+            $effets = $this->jouerSousEffets($quete, $alors, $heros);
+        } finally {
+            $this->differerTextes = $precedent;
+        }
+
+        if ($differer) {
+            $effets = $this->direLesTextes($quete, $effets);
+        }
 
         $payload = [
             'type' => 'note_de_quete',
@@ -362,17 +381,89 @@ final class NotesDeQuete
 
     // ─── Les effets : un lecteur par mot de `MotsClesQuete::EFFETS` ───────────────────────────────────────────────
 
-    /** E1 — le texte est lu à la table (le bandeau du maître du jeu), et gardé au journal. */
+    /**
+     * E1 — le texte est lu à la table (le bandeau du maître du jeu), et gardé au journal. Dans une frame qui ouvre une porte,
+     * il attend la fin de la frame (`direLesTextes()`) : le résultat garde le texte et sa variante `si_deja`.
+     */
     private function effetTexte(Quete $quete, array $effet, ?Personnage $heros): array
     {
         $texte = trim((string) ($effet['texte'] ?? ''));
 
-        if ($texte !== '') {
-            $evenement = Journal::ajouter($quete->groupe, 'narration', ['texte' => $texte]);
-            broadcast(new NarrationDiffusee($quete->groupe, $texte, queteId: $quete->id, sequence: $evenement->sequence));
+        if ($this->differerTextes) {
+            return ['texte' => $texte, ...(isset($effet['si_deja']) ? ['si_deja' => trim((string) $effet['si_deja'])] : [])];
         }
 
+        $this->dire($quete, $texte);
+
         return ['texte' => $texte];
+    }
+
+    /** Lit un texte à la table et au journal. Un texte vide ne se lit pas. */
+    private function dire(Quete $quete, string $texte): void
+    {
+        if ($texte === '') {
+            return;
+        }
+
+        $evenement = Journal::ajouter($quete->groupe, 'narration', ['texte' => $texte]);
+        broadcast(new NarrationDiffusee($quete->groupe, $texte, queteId: $quete->id, sequence: $evenement->sequence));
+    }
+
+    /**
+     * LE TEXTE D'UNE NOTE QUI OUVRE OU RÉVÈLE UNE PORTE, décidé après ses effets (lot E4, remarque 6, suite, 2026-12-03). Si TOUTES
+     * les portes jouées n'ont rien changé (`ouverte` / `revelee` faux : « deja »), chaque texte se remplace par son `si_deja`,
+     * ou se tait s'il n'en a pas — le fil garde alors la phrase du moteur. Une porte qui a bougé garde le texte d'auteur.
+     * Les textes se lisent dans l'ordre de la frame. Rend les effets, texte réécrit.
+     *
+     * @param  list<array<string, mixed>>  $effets
+     * @return list<array<string, mixed>>
+     */
+    private function direLesTextes(Quete $quete, array $effets): array
+    {
+        $portes = array_values(array_filter(
+            MotsClesQuete::effetsDeFrame($effets),
+            fn (array $effet) => in_array($effet['effet'], MotsClesQuete::EFFETS_DE_PORTE, true),
+        ));
+        $sansEffet = $portes !== [] && array_reduce(
+            $portes,
+            fn (bool $tout, array $porte) => $tout && (($porte['ouverte'] ?? $porte['revelee'] ?? true) === false),
+            true,
+        );
+
+        return self::reecrireTextes($effets, function (array $texte) use ($quete, $sansEffet): array {
+            $siDeja = $texte['si_deja'] ?? null;
+            unset($texte['si_deja']);
+
+            $texte['texte'] = $sansEffet ? (string) ($siDeja ?? '') : (string) ($texte['texte'] ?? '');
+            $this->dire($quete, $texte['texte']);
+
+            return $texte;
+        });
+    }
+
+    /**
+     * Réécrit, dans l'ordre, chaque effet `texte` d'une frame (à toute profondeur, `effets` imbriqués compris), sans entrer dans
+     * une offre : sa frame à elle.
+     *
+     * @param  list<array<string, mixed>>  $effets
+     * @param  callable(array<string, mixed>): array<string, mixed>  $ecrire
+     * @return list<array<string, mixed>>
+     */
+    private static function reecrireTextes(array $effets, callable $ecrire): array
+    {
+        return array_map(function (array $effet) use ($ecrire): array {
+            if (($effet['effet'] ?? null) === MotsClesQuete::OFFRE) {
+                return $effet;
+            }
+            if (($effet['effet'] ?? null) === MotsClesQuete::TEXTE) {
+                return $ecrire($effet);
+            }
+            if (isset($effet['effets']) && is_array($effet['effets'])) {
+                $effet['effets'] = self::reecrireTextes($effet['effets'], $ecrire);
+            }
+
+            return $effet;
+        }, $effets);
     }
 
     /** E2 — l'or va à la bourse du héros qui déclenche (`Bourses`) ; sans lui, il est partagé. */

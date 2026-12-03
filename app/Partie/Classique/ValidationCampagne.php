@@ -1012,6 +1012,7 @@ final class ValidationCampagne
                     $poses[$drapeau] = true;
                 }
             }
+            $this->siDejaDansFrame($alors, "$position.alors");
         }
 
         // GESTES DE QUÊTE (lot E2) : leurs conditions se lisent comme celles d'une note, leurs effets posent des drapeaux.
@@ -1142,6 +1143,8 @@ final class ValidationCampagne
                         $this->posesDOffres[$drapeau] = true;
                     }
                 }
+                // Une liste d'effets d'un geste se joue comme une note : sa frame, ses `si_deja`.
+                $this->siDejaDansFrame((array) $effets, $ou);
             }
         }
 
@@ -1191,6 +1194,8 @@ final class ValidationCampagne
                 $this->posesDOffres[$drapeau] = true;
             }
         }
+        // Les effets d'un marqueur se jouent comme une note (`NotesDeQuete::jouerEffets()`) : sa frame, ses `si_deja`.
+        $this->siDejaDansFrame($effets, "$ici.alors");
     }
 
     /** La cible d'une note : UNE clé, parmi celles que son déclencheur accepte, et qui désigne quelque chose de posé. */
@@ -1308,6 +1313,23 @@ final class ValidationCampagne
         }
     }
 
+    /**
+     * Lot E4, remarque 6, suite (2026-12-03) : `si_deja` ne se lit que dans une FRAME — une note, ou une offre acceptée — qui
+     * ouvre ou révèle une porte (`NotesDeQuete::jouer()`). Ailleurs, la clé ne serait jamais lue : une clé décorative.
+     *
+     * @param  list<mixed>  $frame
+     */
+    private function siDejaDansFrame(array $frame, string $chemin): void
+    {
+        $avecSiDeja = collect(MotsClesQuete::effetsDeFrame($frame))
+            ->contains(fn (array $effet) => $effet['effet'] === MotsClesQuete::TEXTE && array_key_exists('si_deja', $effet));
+
+        if ($avecSiDeja && ! MotsClesQuete::frameOuvreUnePorte($frame)) {
+            $this->refuser($chemin, self::VALEUR_INVALIDE,
+                'un texte « si_deja » ne se lit que dans une note (ou une offre) qui ouvre ou révèle une porte');
+        }
+    }
+
     /** Lot E2 (Morcar q. 2 A) : `au_heros_du_geste` désigne un geste de la quête, par son index. */
     private function auHerosDuGeste(array $effet, string $position, array $quete): void
     {
@@ -1337,6 +1359,8 @@ final class ValidationCampagne
         switch ($nom) {
             case MotsClesQuete::TEXTE:
                 $this->texte($effet, 'texte', $position, nonVide: true);
+                // Lot E4, remarque 6, suite (2026-12-03) : la variante lue quand la note n'a changé aucune porte — jamais vide.
+                $this->texte($effet, 'si_deja', $position, nonVide: true);
                 break;
             // Lot K6 (*Dread Moon*) : la réputation, l'offre déclarée, le mercenaire débloqué.
             case MotsClesQuete::REPUTATION:
@@ -1370,6 +1394,7 @@ final class ValidationCampagne
                         $this->posesDOffres[$drapeauImbrique] = true;
                     }
                 }
+                $this->siDejaDansFrame($sousEffets, "$position.alors");
                 break;
             // Lot E4 (*Jungles of Delthrak* q. 11 E) : le maximum gagné sous une clé, et sa reprise sous la même clé.
             case MotsClesQuete::MAXIMUM:
